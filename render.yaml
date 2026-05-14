@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: taskmaster
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --timeout 120
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: SECRET_KEY
+        generateValue: true
+    disk:
+      name: taskmaster-data
+      mountPath: /app/data
+      sizeGB: 1

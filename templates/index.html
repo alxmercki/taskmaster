@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TaskMaster</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+<style>
+  :root {
+    --sidebar-bg: #0f172a;
+    --sidebar-hover: #1e293b;
+    --main-bg: #f1f5f9;
+    --card-bg: #ffffff;
+    --border: #e2e8f0;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #94a3b8;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --success: #16a34a;
+    --danger: #dc2626;
+    --warning: #d97706;
+    --warning-bg: #fef3c7;
+    --danger-bg: #fee2e2;
+    --success-bg: #dcfce7;
+    --radius: 10px;
+    --shadow: 0 1px 3px rgba(0,0,0,.07), 0 1px 2px rgba(0,0,0,.05);
+    --shadow-md: 0 4px 12px rgba(0,0,0,.1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--main-bg); color: var(--text-primary); height: 100vh; display: flex; overflow: hidden; font-size: 14px; }
+
+  /* ── Sidebar ────────────────────────────── */
+  #sidebar { width: 280px; min-width: 280px; background: var(--sidebar-bg); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  #sidebar-header { padding: 18px 14px 12px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid rgba(255,255,255,.07); }
+  #sidebar-header .logo { width: 32px; height: 32px; background: var(--accent); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: white; font-size: 15px; }
+  #sidebar-header h1 { color: white; font-size: 16px; font-weight: 700; flex: 1; }
+  .icon-btn { background: none; border: none; color: rgba(255,255,255,.45); cursor: pointer; width: 30px; height: 30px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 14px; position: relative; transition: background .15s, color .15s; }
+  .icon-btn:hover { background: rgba(255,255,255,.08); color: white; }
+  .badge { position: absolute; top: 2px; right: 2px; background: #ef4444; color: white; font-size: 9px; font-weight: 700; width: 14px; height: 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+
+  /* search */
+  #search-bar { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.06); position: relative; }
+  #search-bar input { width: 100%; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); border-radius: 8px; color: white; padding: 7px 10px 7px 30px; font-size: 13px; outline: none; }
+  #search-bar input::placeholder { color: rgba(255,255,255,.3); }
+  #search-bar .search-icon { position: absolute; left: 22px; top: 50%; transform: translateY(-50%); color: rgba(255,255,255,.3); font-size: 12px; }
+
+  /* advanced filters */
+  #adv-filters { padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,.06); display: flex; flex-direction: column; gap: 6px; }
+  .adv-filter-row { display: flex; gap: 6px; }
+  .adv-filter-select { flex: 1; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); border-radius: 7px; color: rgba(255,255,255,.75); padding: 5px 8px; font-size: 12px; outline: none; cursor: pointer; }
+  .adv-filter-select option { background: #1e293b; color: white; }
+
+  /* filter tabs */
+  #filter-tabs { display: flex; padding: 8px 10px; gap: 4px; border-bottom: 1px solid rgba(255,255,255,.06); flex-wrap: wrap; }
+  .filter-tab { background: none; border: none; color: rgba(255,255,255,.4); cursor: pointer; padding: 4px 9px; border-radius: 6px; font-size: 12px; font-weight: 500; transition: all .15s; white-space: nowrap; }
+  .filter-tab:hover { background: rgba(255,255,255,.07); color: rgba(255,255,255,.7); }
+  .filter-tab.active { background: rgba(37,99,235,.3); color: #93c5fd; }
+
+  #task-list { flex: 1; overflow-y: auto; padding: 6px 8px; }
+  #task-list::-webkit-scrollbar { width: 3px; }
+  #task-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 2px; }
+
+  .task-item { padding: 10px 11px; border-radius: 8px; cursor: pointer; transition: background .12s; margin-bottom: 2px; border: 1px solid transparent; }
+  .task-item:hover { background: var(--sidebar-hover); }
+  .task-item.active { background: rgba(37,99,235,.2); border-color: rgba(37,99,235,.4); }
+  .task-item-title { color: rgba(255,255,255,.88); font-size: 13px; font-weight: 500; line-height: 1.3; margin-bottom: 5px; display: flex; align-items: flex-start; gap: 5px; }
+  .task-item-title.done-title { color: rgba(255,255,255,.35); text-decoration: line-through; }
+  .task-item-meta { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+
+  .chip { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 99px; letter-spacing: .02em; }
+  .chip-area { background: rgba(148,163,184,.14); color: rgba(148,163,184,.85); }
+  .chip-overdue { background: rgba(239,68,68,.2); color: #fca5a5; }
+  .chip-due-soon { background: rgba(217,119,6,.2); color: #fcd34d; }
+  .chip-ok { background: rgba(22,163,74,.15); color: #86efac; }
+  .chip-done { background: rgba(22,163,74,.1); color: rgba(134,239,172,.6); }
+  .chip-remind { background: rgba(239,68,68,.25); color: #fca5a5; }
+  .chip-high { background: rgba(239,68,68,.2); color: #fca5a5; }
+  .chip-medium { background: rgba(245,158,11,.18); color: #fde68a; }
+  .chip-low { background: rgba(148,163,184,.14); color: rgba(148,163,184,.75); }
+
+  #new-task-btn { margin: 8px; background: var(--accent); color: white; border: none; border-radius: 8px; padding: 10px; cursor: pointer; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 7px; transition: background .15s; }
+  #new-task-btn:hover { background: var(--accent-hover); }
+
+  /* ── Main ───────────────────────────── */
+  #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  #main-header { background: white; border-bottom: 1px solid var(--border); padding: 0 22px; height: 54px; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  #main-header h2 { font-size: 15px; font-weight: 600; flex: 1; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 8px; border: none; font-size: 13px; font-weight: 500; cursor: pointer; transition: all .15s; white-space: nowrap; }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: #f1f5f9; color: var(--text-primary); }
+  .btn-secondary:hover { background: #e2e8f0; }
+  .btn-danger { background: var(--danger-bg); color: var(--danger); }
+  .btn-danger:hover { background: #fecaca; }
+  .btn-success { background: var(--success-bg); color: var(--success); }
+  .btn-success:hover { background: #bbf7d0; }
+  .btn-warning { background: var(--warning-bg); color: var(--warning); }
+  .btn-warning:hover { background: #fde68a; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+  #main-content { flex: 1; overflow-y: auto; padding: 22px; }
+  #main-content::-webkit-scrollbar { width: 6px; }
+  #main-content::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+  /* ── Empty state ─────────────────────── */
+  #empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); gap: 12px; }
+  #empty-state i { font-size: 48px; opacity: .25; }
+  #empty-state p { font-size: 15px; }
+
+  /* ── Card ────────────────────────────── */
+  .card { background: white; border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); margin-bottom: 14px; }
+  .card-header { padding: 16px 18px 12px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border); }
+  .card-header h3 { font-size: 14px; font-weight: 600; flex: 1; }
+  .card-body { padding: 16px 18px; }
+
+  /* ── Task Detail ─────────────────────── */
+  #task-detail { display: none; }
+
+  .detail-title-row { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+  .detail-title { font-size: 22px; font-weight: 700; flex: 1; line-height: 1.3; }
+  .detail-title.done { text-decoration: line-through; color: var(--text-muted); }
+
+  .detail-meta-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .meta-item { background: var(--main-bg); border-radius: 8px; padding: 10px 12px; }
+  .meta-item label { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; display: block; margin-bottom: 4px; }
+  .meta-item .meta-val { font-size: 13px; font-weight: 500; color: var(--text-primary); }
+
+  .priority-high { color: var(--danger); }
+  .priority-medium { color: var(--warning); }
+  .priority-low { color: var(--text-muted); }
+
+  .responsible-tag { display: inline-flex; align-items: center; gap: 5px; background: #f1f5f9; border-radius: 99px; padding: 4px 10px; font-size: 12px; font-weight: 500; margin: 3px; }
+  .responsible-tag .role-badge { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 99px; }
+  .role-primary { background: #dbeafe; color: #1d4ed8; }
+  .role-secondary { background: #f1f5f9; color: var(--text-secondary); }
+
+  /* sections */
+  .section { margin-bottom: 20px; }
+  .section-title { font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 10px; display: flex; align-items: center; gap: 7px; }
+
+  /* notes */
+  .note-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; background: var(--main-bg); border-radius: 8px; margin-bottom: 6px; }
+  .note-icon { width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
+  .note-text .note-icon { background: #eff6ff; color: var(--accent); }
+  .note-link .note-icon { background: #f0fdf4; color: var(--success); }
+  .note-image .note-icon { background: #fdf4ff; color: #9333ea; }
+  .note-content { flex: 1; font-size: 13px; line-height: 1.5; word-break: break-word; }
+  .note-content a { color: var(--accent); text-decoration: none; }
+  .note-content a:hover { text-decoration: underline; }
+  .note-time { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+  .note-img-preview { max-width: 200px; max-height: 160px; border-radius: 6px; cursor: zoom-in; margin-top: 6px; }
+
+  .note-add-bar { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+  .note-input { flex: 1; min-width: 160px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; outline: none; resize: vertical; font-family: inherit; }
+  .note-input:focus { border-color: var(--accent); }
+  .note-type-btns { display: flex; gap: 4px; }
+  .note-type-btn { width: 30px; height: 30px; border: 1px solid var(--border); background: white; border-radius: 7px; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; color: var(--text-secondary); transition: all .15s; }
+  .note-type-btn.active, .note-type-btn:hover { border-color: var(--accent); color: var(--accent); background: #eff6ff; }
+
+  /* briefing */
+  .briefing-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 14px; min-height: 60px; font-size: 13px; line-height: 1.7; }
+  .briefing-box.has-content { background: white; }
+  .briefing-rendered h1, .briefing-rendered h2, .briefing-rendered h3 { font-size: 14px; font-weight: 700; margin: 12px 0 6px; color: var(--text-primary); }
+  .briefing-rendered p { margin-bottom: 8px; }
+  .briefing-rendered ul, .briefing-rendered ol { padding-left: 20px; margin-bottom: 8px; }
+  .briefing-rendered li { margin-bottom: 3px; }
+  .briefing-edit-area { width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 13px; font-family: inherit; resize: vertical; min-height: 120px; outline: none; }
+  .briefing-edit-area:focus { border-color: var(--accent); }
+
+  .audio-drop { border: 2px dashed var(--border); border-radius: 10px; padding: 20px; text-align: center; color: var(--text-muted); cursor: pointer; transition: all .2s; }
+  .audio-drop:hover, .audio-drop.drag-over { border-color: var(--accent); background: #eff6ff; color: var(--accent); }
+  .audio-drop i { font-size: 24px; margin-bottom: 8px; display: block; }
+  .audio-drop p { font-size: 13px; }
+
+  /* email */
+  .email-card { background: var(--main-bg); border-radius: 8px; padding: 12px 14px; margin-bottom: 8px; }
+  .email-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .email-meta { font-size: 12px; color: var(--text-muted); }
+  .email-subject { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .email-body-preview { font-size: 12px; color: var(--text-secondary); white-space: pre-wrap; max-height: 60px; overflow: hidden; }
+
+  /* report */
+  .report-content { font-size: 14px; line-height: 1.7; }
+  .report-content h1, .report-content h2 { font-size: 16px; font-weight: 700; margin: 20px 0 8px; color: var(--text-primary); }
+  .report-content h3 { font-size: 14px; font-weight: 700; margin: 14px 0 6px; }
+  .report-content p { margin-bottom: 10px; }
+  .report-content ul, .report-content ol { padding-left: 22px; margin-bottom: 10px; }
+  .report-content li { margin-bottom: 4px; }
+
+  /* ── User footer ────────────────────── */
+  #user-footer { padding: 10px 12px; border-top: 1px solid rgba(255,255,255,.07); display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
+  .user-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; color: white; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+  .user-info { flex: 1; overflow: hidden; }
+  .user-name { color: rgba(255,255,255,.88); font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-email { color: rgba(255,255,255,.4); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ── Modal ───────────────────────────── */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: white; border-radius: 14px; width: 100%; max-width: 660px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-md); }
+  .modal-header { padding: 20px 22px 14px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: white; z-index: 1; }
+  .modal-header h3 { font-size: 16px; font-weight: 700; flex: 1; }
+  .modal-body { padding: 20px 22px; }
+  .modal-footer { padding: 14px 22px 18px; display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--border); }
+
+  /* form */
+  .form-row { margin-bottom: 14px; }
+  .form-row label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 5px; }
+  .form-control { width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; font-family: inherit; outline: none; background: white; color: var(--text-primary); }
+  .form-control:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
+  .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .responsible-selector { display: flex; flex-direction: column; gap: 6px; }
+  .responsible-selector-search { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; outline: none; }
+  .responsible-selector-search:focus { border-color: var(--accent); }
+  .responsible-list { max-height: 160px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+  .responsible-option { display: flex; align-items: center; padding: 8px 12px; cursor: pointer; gap: 10px; transition: background .1s; }
+  .responsible-option:hover { background: #f8fafc; }
+  .responsible-option input[type=checkbox] { cursor: pointer; }
+  .responsible-option .role-select { margin-left: auto; padding: 3px 7px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; outline: none; cursor: pointer; }
+  .selected-responsibles { display: flex; flex-wrap: wrap; gap: 5px; min-height: 28px; }
+
+  /* Spinner */
+  .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3); border-top-color: white; border-radius: 50%; animation: spin .6s linear infinite; display: inline-block; }
+  .spinner-dark { border-color: rgba(0,0,0,.15); border-top-color: var(--accent); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Toast */
+  #toast-container { position: fixed; bottom: 24px; right: 24px; display: flex; flex-direction: column; gap: 8px; z-index: 9999; }
+  .toast { background: #1e293b; color: white; padding: 12px 16px; border-radius: 10px; font-size: 13px; box-shadow: var(--shadow-md); display: flex; align-items: center; gap: 10px; min-width: 240px; animation: slideIn .2s ease; }
+  .toast.success { background: #15803d; }
+  .toast.error { background: #dc2626; }
+  .toast.warning { background: #b45309; }
+  @keyframes slideIn { from { transform: translateX(60px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* Settings page */
+  #settings-view { display: none; }
+  .settings-section { margin-bottom: 28px; }
+  .settings-section h3 { font-size: 13px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 14px; }
+
+  /* Reminders view */
+  #reminders-view { display: none; }
+  .reminder-card { background: white; border-radius: var(--radius); border: 1px solid var(--border); padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--shadow); }
+  .reminder-task-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .reminder-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 10px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .reminder-body-preview { background: #f8fafc; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; max-height: 100px; overflow: hidden; color: var(--text-secondary); margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div id="sidebar">
+  <div id="sidebar-header">
+    <div class="logo"><i class="fa-solid fa-list-check"></i></div>
+    <h1>TaskMaster</h1>
+    <button class="icon-btn" id="remind-btn" title="Lembretes pendentes" onclick="showView('reminders')">
+      <i class="fa-solid fa-bell"></i>
+      <span class="badge" id="remind-badge" style="display:none">0</span>
+    </button>
+    <button class="icon-btn" title="Relatório" onclick="openReport()"><i class="fa-solid fa-chart-bar"></i></button>
+    <button class="icon-btn" title="Configurações" onclick="showView('settings')"><i class="fa-solid fa-gear"></i></button>
+  </div>
+
+  <div id="search-bar">
+    <i class="fa-solid fa-magnifying-glass search-icon"></i>
+    <input type="text" id="search-input" placeholder="Buscar tasks..." oninput="debouncedLoad()">
+  </div>
+
+  <div id="adv-filters">
+    <div class="adv-filter-row">
+      <select class="adv-filter-select" id="filter-area" onchange="loadTasks()">
+        <option value="">Todas as áreas</option>
+      </select>
+      <select class="adv-filter-select" id="filter-responsible" onchange="loadTasks()">
+        <option value="">Todos responsáveis</option>
+      </select>
+    </div>
+    <div class="adv-filter-row">
+      <select class="adv-filter-select" id="filter-priority" onchange="loadTasks()">
+        <option value="">Qualquer prioridade</option>
+        <option value="high">🔴 Alta</option>
+        <option value="medium">🟡 Média</option>
+        <option value="low">⚪ Baixa</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="filter-tabs">
+    <button class="filter-tab active" data-status="all" onclick="setStatus('all',this)">Todas</button>
+    <button class="filter-tab" data-status="open" onclick="setStatus('open',this)">Abertas</button>
+    <button class="filter-tab" data-status="overdue" onclick="setStatus('overdue',this)">Atrasadas</button>
+    <button class="filter-tab" data-status="done" onclick="setStatus('done',this)">Concluídas</button>
+  </div>
+
+  <div id="task-list"></div>
+
+  <button id="new-task-btn" onclick="openTaskModal()">
+    <i class="fa-solid fa-plus"></i> Nova Task
+  </button>
+
+  <div id="user-footer">
+    <div class="user-avatar" id="user-avatar">?</div>
+    <div class="user-info">
+      <div class="user-name" id="user-name-label">Carregando...</div>
+      <div class="user-email" id="user-email-label"></div>
+    </div>
+    <button class="icon-btn" title="Sair" onclick="confirmLogout()"><i class="fa-solid fa-right-from-bracket"></i></button>
+  </div>
+</div>
+
+<!-- Main -->
+<div id="main">
+  <div id="main-header">
+    <h2 id="main-title">Tasks</h2>
+    <div id="main-header-actions"></div>
+  </div>
+  <div id="main-content">
+
+    <!-- Empty state -->
+    <div id="empty-state">
+      <i class="fa-solid fa-clipboard-list"></i>
+      <p>Selecione uma task ou crie uma nova</p>
+    </div>
+
+    <!-- Task detail -->
+    <div id="task-detail"></div>
+
+    <!-- Reminders view -->
+    <div id="reminders-view"></div>
+
+    <!-- Settings view -->
+    <div id="settings-view">
+      <div class="card">
+        <div class="card-header"><h3><i class="fa-solid fa-gear" style="color:var(--text-muted);margin-right:6px"></i>Configurações</h3></div>
+        <div class="card-body">
+          <div class="settings-section">
+            <h3>Identidade</h3>
+            <div class="form-row-2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+              <div class="form-row"><label>Seu nome</label><input class="form-control" id="s-user-name" placeholder="Nome completo"></div>
+              <div class="form-row"><label>Seu email</label><input class="form-control" id="s-user-email" type="email" placeholder="voce@empresa.com"></div>
+            </div>
+          </div>
+          <div class="settings-section">
+            <h3>Envio de emails (Gmail)</h3>
+            <div class="form-row-2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+              <div class="form-row"><label>Gmail</label><input class="form-control" id="s-gmail-user" type="email" placeholder="voce@gmail.com"></div>
+              <div class="form-row"><label>Senha de App</label><input class="form-control" id="s-gmail-pass" type="password" placeholder="senha de aplicativo"></div>
+            </div>
+          </div>
+          <div class="settings-section">
+            <h3>Inteligência Artificial</h3>
+            <div class="form-row"><label>Chave API Anthropic (Claude)</label><input class="form-control" id="s-anthropic-key" type="password" placeholder="sk-ant-..."></div>
+            <div class="form-row"><label>Chave API OpenAI (transcrição de áudio)</label><input class="form-control" id="s-openai-key" type="password" placeholder="sk-..."></div>
+          </div>
+          <div class="settings-section">
+            <h3>Lembretes</h3>
+            <div class="form-row-2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+              <div class="form-row"><label>Horário diário</label><input class="form-control" id="s-reminder-time" type="time"></div>
+              <div class="form-row"><label>Dias antes do prazo</label><input class="form-control" id="s-reminder-days" type="number" min="1" max="30"></div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-primary" onclick="saveSettings()"><i class="fa-solid fa-floppy-disk"></i> Salvar</button>
+            <button class="btn btn-secondary" onclick="testReminders()"><i class="fa-solid fa-bell"></i> Testar lembretes agora</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Modal: Task Form -->
+<div class="modal-overlay" id="task-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">Nova Task</h3>
+      <button class="icon-btn" style="color:var(--text-secondary)" onclick="closeTaskModal()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="modal-task-id">
+
+      <div class="form-row">
+        <label>Título *</label>
+        <input class="form-control" id="m-title" placeholder="Título da task">
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+        <div class="form-row">
+          <label style="display:flex;align-items:center;justify-content:space-between">
+            Área
+            <button class="btn btn-sm btn-secondary" type="button" style="padding:2px 7px;font-size:11px" onclick="toggleNewArea()"><i class="fa-solid fa-plus"></i> Nova</button>
+          </label>
+          <select class="form-control" id="m-area">
+            <option value="">Selecionar...</option>
+          </select>
+          <div id="new-area-form" style="display:none;margin-top:6px;display:none">
+            <div style="display:flex;gap:6px">
+              <input class="form-control" id="na-name" placeholder="Nome da área" style="flex:1">
+              <button class="btn btn-primary btn-sm" onclick="addNewArea()">OK</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <label>Prazo</label>
+          <input class="form-control" id="m-deadline" type="date">
+        </div>
+        <div class="form-row">
+          <label>Prioridade</label>
+          <select class="form-control" id="m-priority">
+            <option value="high">🔴 Alta</option>
+            <option value="medium" selected>🟡 Média</option>
+            <option value="low">⚪ Baixa</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label style="display:flex;align-items:center;justify-content:space-between">
+          Solicitante
+          <button class="btn btn-sm btn-secondary" type="button" style="padding:2px 7px;font-size:11px" onclick="toggleNewRequester()"><i class="fa-solid fa-plus"></i> Novo</button>
+        </label>
+        <select class="form-control" id="m-requester">
+          <option value="">Nenhum / Não identificado</option>
+        </select>
+        <div id="new-requester-form" style="display:none;margin-top:6px">
+          <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:end">
+            <input class="form-control" id="nreq-name" placeholder="Nome">
+            <input class="form-control" id="nreq-email" type="email" placeholder="email@empresa.com">
+            <button class="btn btn-primary btn-sm" onclick="addNewRequester()">OK</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label>Descrição</label>
+        <textarea class="form-control" id="m-description" rows="3" placeholder="Contexto, objetivo, detalhes..."></textarea>
+      </div>
+
+      <div class="form-row">
+        <label>Responsáveis</label>
+        <div class="responsible-selector">
+          <div class="selected-responsibles" id="selected-resp-tags"></div>
+          <input class="responsible-selector-search" id="resp-search" placeholder="Buscar responsável..." oninput="filterRespOptions()">
+          <div class="responsible-list" id="resp-options"></div>
+        </div>
+      </div>
+
+      <div class="form-row" style="margin-top:6px">
+        <label style="display:flex;align-items:center;gap:8px">
+          <span>Novo responsável</span>
+          <button class="btn btn-sm btn-secondary" type="button" onclick="toggleNewResp()"><i class="fa-solid fa-plus"></i></button>
+        </label>
+        <div id="new-resp-form" style="display:none;margin-top:8px;display:none">
+          <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end">
+            <input class="form-control" id="nr-name" placeholder="Nome">
+            <input class="form-control" id="nr-email" type="email" placeholder="email@empresa.com">
+            <button class="btn btn-primary btn-sm" onclick="addNewResponsible()">Adicionar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeTaskModal()">Cancelar</button>
+      <button class="btn btn-primary" id="modal-save-btn" onclick="saveTask()"><i class="fa-solid fa-floppy-disk"></i> Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Email -->
+<div class="modal-overlay" id="email-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Enviar Email de Cobrança</h3>
+      <button class="icon-btn" style="color:var(--text-secondary)" onclick="closeEmailModal()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row"><label>Para</label><input class="form-control" id="em-to" readonly></div>
+      <div class="form-row"><label>Assunto</label><input class="form-control" id="em-subject"></div>
+      <div class="form-row"><label>Corpo do Email</label><textarea class="form-control" id="em-body" rows="10"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeEmailModal()">Cancelar</button>
+      <button class="btn btn-primary" id="em-send-btn" onclick="sendEmail()"><i class="fa-solid fa-paper-plane"></i> Enviar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Report -->
+<div class="modal-overlay" id="report-modal" style="align-items:flex-start;padding-top:40px">
+  <div class="modal" style="max-width:780px">
+    <div class="modal-header">
+      <h3 id="report-title">Relatório</h3>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button class="btn btn-sm btn-secondary" id="report-pdf-btn" onclick="printReport()" style="display:none"><i class="fa-solid fa-print"></i> Imprimir / PDF</button>
+        <button class="icon-btn" style="color:var(--text-secondary)" onclick="document.getElementById('report-modal').classList.remove('open')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div id="report-body" style="min-height:200px;display:flex;align-items:center;justify-content:center">
+        <div class="spinner spinner-dark"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toast-container"></div>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+let currentView = 'tasks';
+let currentTaskId = null;
+let currentStatus = 'all';
+let allResponsibles = [];
+let allAreas = [];
+let selectedResps = [];
+let emailCurrentTask = null;
+let emailOriginalSuggestion = '';
+let noteType = 'text';
+let reportCurrentTaskId = null;
+let briefingEditMode = false;
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadMe();
+  await Promise.all([loadAreas(), loadResponsibles()]);
+  loadTasks();
+  loadPendingCount();
+  setInterval(loadPendingCount, 30000);
+  loadSettings();
+});
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function toast(msg, type='info', duration=3000) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  const icons = { success:'fa-check-circle', error:'fa-circle-xmark', warning:'fa-triangle-exclamation', info:'fa-info-circle' };
+  el.innerHTML = `<i class="fa-solid ${icons[type]||icons.info}"></i> ${msg}`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), duration);
+}
+
+// ── API helpers ───────────────────────────────────────────────────────────────
+async function api(method, path, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  const r = await fetch(path, opts);
+  if (r.status === 401) { window.location.href = '/login'; return; }
+  const json = await r.json();
+  if (!r.ok) throw new Error(json.error || 'Erro desconhecido');
+  return json;
+}
+
+async function loadMe() {
+  try {
+    const me = await api('GET', '/api/me');
+    if (!me) return;
+    const avatarEl = document.getElementById('user-avatar');
+    if (me.picture) {
+      avatarEl.innerHTML = `<img src="${me.picture}" style="width:30px;height:30px;border-radius:50%;object-fit:cover;" referrerpolicy="no-referrer">`;
+    } else {
+      const initials = (me.name || me.email).split(' ').map(w => w[0]).slice(0,2).join('').toUpperCase();
+      avatarEl.textContent = initials;
+    }
+    document.getElementById('user-name-label').textContent = me.name || me.email;
+    document.getElementById('user-email-label').textContent = me.email;
+  } catch(e) {}
+}
+
+function confirmLogout() {
+  if (confirm('Sair da conta? Seus dados continuam salvos localmente.')) {
+    window.location.href = '/logout';
+  }
+}
+
+// ── Debounce ──────────────────────────────────────────────────────────────────
+let searchDebounce;
+function debouncedLoad() { clearTimeout(searchDebounce); searchDebounce = setTimeout(loadTasks, 280); }
+
+// ── Areas / Responsibles ──────────────────────────────────────────────────────
+async function loadAreas() {
+  allAreas = await api('GET', '/api/areas');
+  const sel = document.getElementById('m-area');
+  sel.innerHTML = '<option value="">Selecionar área...</option>' +
+    allAreas.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+  const fSel = document.getElementById('filter-area');
+  fSel.innerHTML = '<option value="">Todas as áreas</option>' +
+    allAreas.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+}
+
+async function loadResponsibles() {
+  allResponsibles = await api('GET', '/api/responsibles');
+  renderRespOptions('');
+  const sel = document.getElementById('m-requester');
+  sel.innerHTML = '<option value="">Nenhum / Não identificado</option>' +
+    allResponsibles.map(r => `<option value="${r.id}">${r.name}</option>`).join('');
+  const fSel = document.getElementById('filter-responsible');
+  fSel.innerHTML = '<option value="">Todos responsáveis</option>' +
+    allResponsibles.map(r => `<option value="${r.id}">${r.name}</option>`).join('');
+}
+
+function filterRespOptions() {
+  const q = document.getElementById('resp-search').value.toLowerCase();
+  renderRespOptions(q);
+}
+
+function renderRespOptions(q) {
+  const list = document.getElementById('resp-options');
+  const filtered = q ? allResponsibles.filter(r => r.name.toLowerCase().includes(q) || r.email.toLowerCase().includes(q)) : allResponsibles;
+  list.innerHTML = filtered.map(r => {
+    const sel = selectedResps.find(s => s.id === r.id);
+    return `<div class="responsible-option">
+      <input type="checkbox" id="ro-${r.id}" ${sel ? 'checked' : ''} onchange="toggleResp(${r.id}, this.checked)">
+      <label for="ro-${r.id}" style="flex:1;cursor:pointer">
+        <div style="font-size:13px;font-weight:500">${r.name}</div>
+        <div style="font-size:11px;color:var(--text-muted)">${r.email}</div>
+      </label>
+      ${sel ? `<select class="role-select" onchange="setRespRole(${r.id},this.value)">
+        <option value="primary" ${sel.role==='primary'?'selected':''}>Principal</option>
+        <option value="secondary" ${sel.role==='secondary'?'selected':''}>Secundário</option>
+      </select>` : ''}
+    </div>`;
+  }).join('') || '<div style="padding:12px;font-size:13px;color:var(--text-muted)">Nenhum encontrado</div>';
+}
+
+function toggleResp(id, checked) {
+  if (checked) {
+    if (!selectedResps.find(r => r.id === id)) {
+      selectedResps.push({ id, role: 'secondary' });
+    }
+  } else {
+    selectedResps = selectedResps.filter(r => r.id !== id);
+  }
+  renderRespTags();
+  renderRespOptions(document.getElementById('resp-search').value.toLowerCase());
+}
+
+function setRespRole(id, role) {
+  const r = selectedResps.find(r => r.id === id);
+  if (r) { r.role = role; }
+  renderRespTags();
+  renderRespOptions(document.getElementById('resp-search').value.toLowerCase());
+}
+
+function renderRespTags() {
+  const tags = document.getElementById('selected-resp-tags');
+  tags.innerHTML = selectedResps.map(sr => {
+    const r = allResponsibles.find(x => x.id === sr.id);
+    if (!r) return '';
+    return `<span class="responsible-tag">
+      <span class="role-badge ${sr.role==='primary'?'role-primary':'role-secondary'}">${sr.role==='primary'?'P':'S'}</span>
+      ${r.name}
+      <span onclick="toggleResp(${r.id},false)" style="cursor:pointer;color:var(--text-muted);margin-left:2px">×</span>
+    </span>`;
+  }).join('');
+}
+
+function toggleNewArea() {
+  const f = document.getElementById('new-area-form');
+  f.style.display = f.style.display === 'none' ? 'block' : 'none';
+  if (f.style.display === 'block') setTimeout(() => document.getElementById('na-name').focus(), 50);
+}
+
+async function addNewArea() {
+  const name = document.getElementById('na-name').value.trim();
+  if (!name) { toast('Informe o nome da área', 'error'); return; }
+  try {
+    const area = await api('POST', '/api/areas', { name });
+    if (!area) return;
+    allAreas.push(area);
+    const sel = document.getElementById('m-area');
+    const opt = document.createElement('option');
+    opt.value = area.id; opt.textContent = area.name;
+    sel.appendChild(opt);
+    sel.value = area.id;
+    const fSel = document.getElementById('filter-area');
+    const fOpt = document.createElement('option');
+    fOpt.value = area.id; fOpt.textContent = area.name;
+    fSel.appendChild(fOpt);
+    document.getElementById('na-name').value = '';
+    document.getElementById('new-area-form').style.display = 'none';
+    toast('Área criada', 'success');
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+function toggleNewRequester() {
+  const f = document.getElementById('new-requester-form');
+  f.style.display = f.style.display === 'none' ? 'block' : 'none';
+  if (f.style.display === 'block') setTimeout(() => document.getElementById('nreq-name').focus(), 50);
+}
+
+async function addNewRequester() {
+  const name = document.getElementById('nreq-name').value.trim();
+  const email = document.getElementById('nreq-email').value.trim();
+  if (!name || !email) { toast('Preencha nome e email', 'error'); return; }
+  try {
+    const r = await api('POST', '/api/responsibles', { name, email });
+    if (!r) return;
+    allResponsibles.push(r);
+    const sel = document.getElementById('m-requester');
+    const opt = document.createElement('option');
+    opt.value = r.id; opt.textContent = r.name;
+    sel.appendChild(opt);
+    sel.value = r.id;
+    const fSel = document.getElementById('filter-responsible');
+    const fOpt = document.createElement('option');
+    fOpt.value = r.id; fOpt.textContent = r.name;
+    fSel.appendChild(fOpt);
+    document.getElementById('nreq-name').value = '';
+    document.getElementById('nreq-email').value = '';
+    document.getElementById('new-requester-form').style.display = 'none';
+    renderRespOptions('');
+    toast('Solicitante adicionado', 'success');
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function toggleNewResp() {
+  const f = document.getElementById('new-resp-form');
+  f.style.display = f.style.display === 'none' ? 'block' : 'none';
+}
+
+async function addNewResponsible() {
+  const name = document.getElementById('nr-name').value.trim();
+  const email = document.getElementById('nr-email').value.trim();
+  if (!name || !email) { toast('Preencha nome e email', 'error'); return; }
+  try {
+    const r = await api('POST', '/api/responsibles', { name, email });
+    if (!r) return;
+    allResponsibles.push(r);
+    document.getElementById('nr-name').value = '';
+    document.getElementById('nr-email').value = '';
+    document.getElementById('new-resp-form').style.display = 'none';
+    selectedResps.push({ id: r.id, role: 'secondary' });
+    renderRespTags();
+    renderRespOptions('');
+    // Update requester select
+    const sel = document.getElementById('m-requester');
+    sel.innerHTML = '<option value="">Nenhum / Não identificado</option>' +
+      allResponsibles.map(x => `<option value="${x.id}">${x.name}</option>`).join('');
+    const fSel = document.getElementById('filter-responsible');
+    fSel.innerHTML = '<option value="">Todos responsáveis</option>' +
+      allResponsibles.map(x => `<option value="${x.id}">${x.name}</option>`).join('');
+    toast('Responsável adicionado', 'success');
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ── Tasks ─────────────────────────────────────────────────────────────────────
+function setStatus(s, btn) {
+  currentStatus = s;
+  document.querySelectorAll('.filter-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadTasks();
+}
+
+async function loadTasks() {
+  const q = document.getElementById('search-input').value.trim();
+  const area = document.getElementById('filter-area').value;
+  const resp = document.getElementById('filter-responsible').value;
+  const prio = document.getElementById('filter-priority').value;
+  let url = `/api/tasks?status=${currentStatus}`;
+  if (q) url += `&q=${encodeURIComponent(q)}`;
+  if (area) url += `&area_id=${area}`;
+  if (resp) url += `&responsible_id=${resp}`;
+  if (prio) url += `&priority=${prio}`;
+  const tasks = await api('GET', url);
+  renderTaskList(tasks);
+}
+
+function renderTaskList(tasks) {
+  const list = document.getElementById('task-list');
+  if (!tasks.length) {
+    list.innerHTML = '<div style="padding:20px 12px;text-align:center;color:rgba(255,255,255,.25);font-size:13px">Nenhuma task encontrada</div>';
+    return;
+  }
+  list.innerHTML = tasks.map(t => {
+    const done = t.status === 'done';
+    let deadlineChip = '';
+    if (!done && t.deadline) {
+      const days = t.days_until_deadline;
+      if (days < 0) deadlineChip = `<span class="chip chip-overdue">Atrasada ${Math.abs(days)}d</span>`;
+      else if (days === 0) deadlineChip = `<span class="chip chip-overdue">Vence hoje</span>`;
+      else if (days <= 3) deadlineChip = `<span class="chip chip-due-soon">${days}d</span>`;
+      else deadlineChip = `<span class="chip chip-ok">${days}d</span>`;
+    }
+    const prioChipMap = { high: 'chip-high', medium: 'chip-medium', low: 'chip-low' };
+    const prioLabel = { high: '🔴', medium: '🟡', low: '⚪' };
+    const prioChip = `<span class="chip ${prioChipMap[t.priority]||'chip-medium'}">${prioLabel[t.priority]||'🟡'}</span>`;
+    const areaChip = t.area_name ? `<span class="chip chip-area">${t.area_name}</span>` : '';
+    const remindChip = t.pending_reminders ? `<span class="chip chip-remind"><i class="fa-solid fa-bell"></i></span>` : '';
+    const doneIcon = done ? '<i class="fa-solid fa-circle-check" style="color:#4ade80;font-size:12px;flex-shrink:0;margin-top:1px"></i>' : '';
+    return `<div class="task-item ${currentTaskId===t.id?'active':''}" onclick="selectTask(${t.id})">
+      <div class="task-item-title ${done?'done-title':''}">${doneIcon}${escHtml(t.title)}</div>
+      <div class="task-item-meta">${prioChip}${areaChip}${deadlineChip}${remindChip}</div>
+    </div>`;
+  }).join('');
+}
+
+async function selectTask(id) {
+  currentTaskId = id;
+  briefingEditMode = false;
+  noteType = 'text';
+  showView('task-detail');
+  document.querySelectorAll('.task-item').forEach(el => el.classList.remove('active'));
+  const item = document.querySelector(`.task-item[onclick*="selectTask(${id})"]`);
+  if (item) item.classList.add('active');
+  const task = await api('GET', `/api/tasks/${id}`);
+  renderTaskDetail(task);
+}
+
+function renderTaskDetail(t) {
+  const done = t.status === 'done';
+  document.getElementById('main-title').textContent = t.title;
+
+  const pMap = { high: 'Alta', medium: 'Média', low: 'Baixa' };
+  const pClass = { high: 'priority-high', medium: 'priority-medium', low: 'priority-low' };
+  const pIcon = { high: '🔴', medium: '🟡', low: '⚪' };
+
+  let deadlineHtml = '—';
+  if (t.deadline) {
+    const days = t.days_until_deadline !== undefined ? t.days_until_deadline : (() => {
+      const d = new Date(t.deadline + 'T00:00:00');
+      const today = new Date(); today.setHours(0,0,0,0);
+      return Math.round((d - today) / 86400000);
+    })();
+    const dStr = formatDate(t.deadline);
+    if (!done) {
+      if (days < 0) deadlineHtml = `<span style="color:var(--danger)">${dStr} (atrasada ${Math.abs(days)}d)</span>`;
+      else if (days === 0) deadlineHtml = `<span style="color:var(--danger)">${dStr} (vence hoje)</span>`;
+      else if (days <= 3) deadlineHtml = `<span style="color:var(--warning)">${dStr} (${days}d)</span>`;
+      else deadlineHtml = dStr;
+    } else deadlineHtml = dStr;
+  }
+
+  const respHtml = t.responsibles.map(r =>
+    `<span class="responsible-tag">
+      <span class="role-badge ${r.role==='primary'?'role-primary':'role-secondary'}">${r.role==='primary'?'Principal':'Sec.'}</span>
+      ${escHtml(r.name)}
+    </span>`
+  ).join('') || '<span style="color:var(--text-muted);font-size:13px">Nenhum</span>';
+
+  const notesHtml = t.notes.map(n => renderNote(n)).join('') || '<p style="color:var(--text-muted);font-size:13px">Sem anotações ainda.</p>';
+
+  const briefingContent = t.briefing && t.briefing.trim()
+    ? `<div class="briefing-box has-content briefing-rendered" id="briefing-rendered">${marked.parse(t.briefing)}</div>`
+    : `<div class="briefing-box" id="briefing-rendered" style="color:var(--text-muted);font-size:13px">Nenhum briefing ainda. Adicione texto ou envie uma gravação de voz.</div>`;
+
+  const emailHistHtml = t.email_history && t.email_history.length
+    ? t.email_history.slice(0,5).map(e => `<div class="email-card">
+        <div class="email-card-header">
+          <span class="email-subject">${escHtml(e.subject)}</span>
+          <span class="email-meta">${e.to_name} · ${formatDateTime(e.sent_at)}</span>
+        </div>
+        <div class="email-body-preview">${escHtml(e.body)}</div>
+      </div>`).join('')
+    : '<p style="color:var(--text-muted);font-size:13px">Nenhum email enviado ainda.</p>';
+
+  document.getElementById('task-detail').innerHTML = `
+    <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:16px">
+      <div style="flex:1">
+        <div class="detail-title ${done?'done':''}">${escHtml(t.title)}</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0">
+        <button class="btn btn-sm ${done?'btn-secondary':'btn-success'}" onclick="toggleStatus(${t.id},'${done?'open':'done'}')">
+          <i class="fa-solid ${done?'fa-rotate-left':'fa-circle-check'}"></i> ${done?'Reabrir':'Concluir'}
+        </button>
+        <button class="btn btn-sm btn-secondary" onclick="openTaskModal(${t.id})"><i class="fa-solid fa-pen"></i> Editar</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteTask(${t.id})"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    </div>
+
+    <div class="detail-meta-grid">
+      <div class="meta-item"><label>Prioridade</label><div class="meta-val ${pClass[t.priority]||''}">${pIcon[t.priority]||'🟡'} ${pMap[t.priority]||'Média'}</div></div>
+      <div class="meta-item"><label>Área</label><div class="meta-val">${t.area_name||'—'}</div></div>
+      <div class="meta-item"><label>Prazo</label><div class="meta-val">${deadlineHtml}</div></div>
+      <div class="meta-item"><label>Status</label><div class="meta-val">${done?'✅ Concluída':'🔵 Em aberto'}</div></div>
+      ${t.requester_name ? `<div class="meta-item"><label>Solicitante</label><div class="meta-val">${escHtml(t.requester_name)}</div></div>` : ''}
+      <div class="meta-item"><label>Criada em</label><div class="meta-val">${formatDate(t.created_at)}</div></div>
+    </div>
+
+    ${t.description ? `<div class="section"><div class="section-title"><i class="fa-solid fa-align-left"></i>Descrição</div><p style="font-size:13px;line-height:1.6;color:var(--text-secondary)">${escHtml(t.description).replace(/\n/g,'<br>')}</p></div>` : ''}
+
+    <div class="section">
+      <div class="section-title"><i class="fa-solid fa-users"></i>Responsáveis</div>
+      <div>${respHtml}</div>
+    </div>
+
+    <!-- Briefing -->
+    <div class="section">
+      <div class="section-title" style="justify-content:space-between">
+        <span><i class="fa-solid fa-file-lines"></i>Briefing</span>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-sm btn-secondary" onclick="toggleBriefingEdit(${t.id})"><i class="fa-solid fa-pen"></i> Editar</button>
+          <button class="btn btn-sm btn-secondary" onclick="toggleAudioDrop()"><i class="fa-solid fa-microphone"></i> Áudio</button>
+        </div>
+      </div>
+
+      <div id="briefing-section">
+        ${briefingContent}
+        <div id="briefing-edit-wrap" style="display:none;margin-top:10px">
+          <textarea class="briefing-edit-area" id="briefing-edit-input">${escHtml(t.briefing||'')}</textarea>
+          <div style="display:flex;gap:6px;margin-top:8px">
+            <button class="btn btn-sm btn-primary" onclick="saveBriefingEdit(${t.id})">Salvar</button>
+            <button class="btn btn-sm btn-secondary" onclick="cancelBriefingEdit()">Cancelar</button>
+          </div>
+        </div>
+        <div id="audio-drop-wrap" style="display:none;margin-top:10px">
+          <div class="audio-drop" id="audio-drop" onclick="document.getElementById('audio-file-input').click()" ondragover="handleDragOver(event)" ondrop="handleAudioDrop(event,${t.id})">
+            <i class="fa-solid fa-microphone-lines"></i>
+            <p>Clique ou arraste uma gravação de áudio aqui</p>
+            <p style="font-size:11px;margin-top:4px">MP3, M4A, WAV, OGG, WEBM · OpenAI Whisper</p>
+          </div>
+          <input type="file" id="audio-file-input" accept="audio/*" style="display:none" onchange="handleAudioFile(event,${t.id})">
+          <div id="transcribe-status" style="margin-top:8px;font-size:13px;color:var(--text-muted)"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Anotações -->
+    <div class="section">
+      <div class="section-title"><i class="fa-solid fa-note-sticky"></i>Anotações</div>
+      <div id="notes-list">${notesHtml}</div>
+      <div style="margin-top:10px">
+        <div class="note-add-bar">
+          <div class="note-type-btns">
+            <button class="note-type-btn ${noteType==='text'?'active':''}" title="Texto" onclick="setNoteType('text')"><i class="fa-solid fa-font"></i></button>
+            <button class="note-type-btn ${noteType==='link'?'active':''}" title="Link" onclick="setNoteType('link')"><i class="fa-solid fa-link"></i></button>
+            <button class="note-type-btn ${noteType==='image'?'active':''}" title="Imagem" onclick="setNoteType('image')"><i class="fa-solid fa-image"></i></button>
+          </div>
+          <textarea class="note-input" id="note-input" rows="2" placeholder="${noteType==='link'?'URL do link...':'Escreva uma anotação...'}"></textarea>
+          <button class="btn btn-primary btn-sm" onclick="addNote(${t.id})"><i class="fa-solid fa-plus"></i></button>
+        </div>
+        <input type="file" id="note-img-input" accept="image/*" style="display:none" onchange="handleNoteImage(event,${t.id})">
+      </div>
+    </div>
+
+    <!-- Email -->
+    <div class="section">
+      <div class="section-title" style="justify-content:space-between">
+        <span><i class="fa-solid fa-envelope"></i>Emails</span>
+        <button class="btn btn-sm btn-secondary" onclick="suggestEmail(${t.id})"><i class="fa-solid fa-robot"></i> Gerar email</button>
+      </div>
+      <div id="email-hist">${emailHistHtml}</div>
+    </div>
+
+    <!-- Relatório individual -->
+    <div style="margin-top:10px;margin-bottom:30px">
+      <button class="btn btn-secondary" onclick="openReport(${t.id})"><i class="fa-solid fa-chart-bar"></i> Gerar relatório desta task</button>
+    </div>
+  `;
+}
+
+function renderNote(n) {
+  let icon, content;
+  if (n.note_type === 'image') {
+    icon = `<div class="note-icon note-image"><i class="fa-solid fa-image"></i></div>`;
+    content = `<img src="/static/uploads/${n.content}" class="note-img-preview" onclick="window.open('/static/uploads/${n.content}')">`;
+  } else if (n.note_type === 'link') {
+    icon = `<div class="note-icon note-link"><i class="fa-solid fa-link"></i></div>`;
+    content = `<a href="${escHtml(n.content)}" target="_blank" rel="noopener">${escHtml(n.content)}</a>`;
+  } else {
+    icon = `<div class="note-icon note-text"><i class="fa-solid fa-font"></i></div>`;
+    content = escHtml(n.content).replace(/\n/g,'<br>');
+  }
+  return `<div class="note-item">
+    ${icon}
+    <div style="flex:1">
+      <div class="note-content">${content}</div>
+      <div class="note-time">${formatDateTime(n.created_at)}</div>
+    </div>
+    <button onclick="deleteNote(${n.id})" style="background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:12px;padding:4px"><i class="fa-solid fa-trash"></i></button>
+  </div>`;
+}
+
+async function toggleStatus(id, newStatus) {
+  await api('PUT', `/api/tasks/${id}/status`, { status: newStatus });
+  toast(newStatus === 'done' ? 'Task concluída!' : 'Task reaberta', 'success');
+  loadTasks();
+  selectTask(id);
+}
+
+async function deleteTask(id) {
+  if (!confirm('Excluir esta task? Esta ação não pode ser desfeita.')) return;
+  await api('DELETE', `/api/tasks/${id}`);
+  currentTaskId = null;
+  toast('Task excluída', 'success');
+  loadTasks();
+  showView('tasks');
+}
+
+// ── Notes ─────────────────────────────────────────────────────────────────────
+function setNoteType(type) {
+  noteType = type;
+  if (type === 'image') {
+    document.getElementById('note-img-input').click();
+    return;
+  }
+  document.querySelectorAll('.note-type-btn').forEach((b,i) => {
+    b.classList.toggle('active', ['text','link','image'][i] === type);
+  });
+  const ph = type === 'link' ? 'URL do link...' : 'Escreva uma anotação...';
+  document.getElementById('note-input').placeholder = ph;
+}
+
+async function addNote(taskId) {
+  const input = document.getElementById('note-input');
+  const content = input.value.trim();
+  if (!content) return;
+  try {
+    await api('POST', `/api/tasks/${taskId}/notes`, { type: noteType, content });
+    input.value = '';
+    await refreshNotes(taskId);
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function handleNoteImage(event, taskId) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const ext = file.name.split('.').pop().toLowerCase();
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try {
+      await api('POST', `/api/tasks/${taskId}/notes`, { type: 'image', data: e.target.result, ext });
+      await refreshNotes(taskId);
+    } catch(err) { toast(err.message, 'error'); }
+  };
+  reader.readAsDataURL(file);
+  noteType = 'text';
+  document.querySelectorAll('.note-type-btn')[0].classList.add('active');
+  document.querySelectorAll('.note-type-btn')[2].classList.remove('active');
+}
+
+async function deleteNote(noteId) {
+  await api('DELETE', `/api/notes/${noteId}`);
+  await refreshNotes(currentTaskId);
+}
+
+async function refreshNotes(taskId) {
+  const task = await api('GET', `/api/tasks/${taskId}`);
+  const list = document.getElementById('notes-list');
+  if (list) list.innerHTML = task.notes.map(n => renderNote(n)).join('') || '<p style="color:var(--text-muted);font-size:13px">Sem anotações ainda.</p>';
+}
+
+// ── Briefing ──────────────────────────────────────────────────────────────────
+function toggleBriefingEdit(taskId) {
+  const wrap = document.getElementById('briefing-edit-wrap');
+  const rendered = document.getElementById('briefing-rendered');
+  if (!wrap) return;
+  briefingEditMode = !briefingEditMode;
+  wrap.style.display = briefingEditMode ? 'block' : 'none';
+  if (rendered) rendered.style.display = briefingEditMode ? 'none' : 'block';
+}
+
+function cancelBriefingEdit() {
+  briefingEditMode = false;
+  const wrap = document.getElementById('briefing-edit-wrap');
+  const rendered = document.getElementById('briefing-rendered');
+  if (wrap) wrap.style.display = 'none';
+  if (rendered) rendered.style.display = 'block';
+}
+
+async function saveBriefingEdit(taskId) {
+  const briefing = document.getElementById('briefing-edit-input').value;
+  try {
+    await api('PUT', `/api/tasks/${taskId}/briefing`, { briefing });
+    toast('Briefing salvo', 'success');
+    selectTask(taskId);
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+function toggleAudioDrop() {
+  const wrap = document.getElementById('audio-drop-wrap');
+  if (wrap) wrap.style.display = wrap.style.display === 'none' ? 'block' : 'none';
+}
+
+function handleDragOver(e) {
+  e.preventDefault();
+  document.getElementById('audio-drop').classList.add('drag-over');
+}
+
+async function handleAudioDrop(e, taskId) {
+  e.preventDefault();
+  document.getElementById('audio-drop').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) processAudioFile(file, taskId);
+}
+
+async function handleAudioFile(e, taskId) {
+  const file = e.target.files[0];
+  if (file) processAudioFile(file, taskId);
+}
+
+async function processAudioFile(file, taskId) {
+  const status = document.getElementById('transcribe-status');
+  status.innerHTML = '<div class="spinner spinner-dark" style="margin-right:8px"></div>Transcrevendo e organizando briefing...';
+
+  const ext = file.name.split('.').pop().toLowerCase();
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    try {
+      const result = await api('POST', `/api/tasks/${taskId}/transcribe-briefing`, { audio: e.target.result, ext });
+      toast('Briefing gerado com sucesso!', 'success');
+      selectTask(taskId);
+    } catch(err) {
+      status.textContent = 'Erro: ' + err.message;
+      toast(err.message, 'error');
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+// ── Task Modal ────────────────────────────────────────────────────────────────
+async function openTaskModal(id) {
+  selectedResps = [];
+  document.getElementById('resp-search').value = '';
+  document.getElementById('modal-task-id').value = '';
+  document.getElementById('m-title').value = '';
+  document.getElementById('m-description').value = '';
+  document.getElementById('m-area').value = '';
+  document.getElementById('m-deadline').value = '';
+  document.getElementById('m-priority').value = 'medium';
+  document.getElementById('m-requester').value = '';
+  renderRespTags();
+  renderRespOptions('');
+
+  if (id) {
+    document.getElementById('modal-title').textContent = 'Editar Task';
+    const t = await api('GET', `/api/tasks/${id}`);
+    document.getElementById('modal-task-id').value = id;
+    document.getElementById('m-title').value = t.title;
+    document.getElementById('m-description').value = t.description || '';
+    document.getElementById('m-area').value = t.area_id || '';
+    document.getElementById('m-deadline').value = t.deadline || '';
+    document.getElementById('m-priority').value = t.priority || 'medium';
+    document.getElementById('m-requester').value = t.requester_id || '';
+    selectedResps = t.responsibles.map(r => ({ id: r.id, role: r.role }));
+    renderRespTags();
+    renderRespOptions('');
+  } else {
+    document.getElementById('modal-title').textContent = 'Nova Task';
+  }
+  document.getElementById('task-modal').classList.add('open');
+  setTimeout(() => document.getElementById('m-title').focus(), 100);
+}
+
+function closeTaskModal() { document.getElementById('task-modal').classList.remove('open'); }
+
+async function saveTask() {
+  const title = document.getElementById('m-title').value.trim();
+  if (!title) { toast('Informe o título da task', 'error'); return; }
+  const id = document.getElementById('modal-task-id').value;
+  const data = {
+    title,
+    description: document.getElementById('m-description').value,
+    area_id: document.getElementById('m-area').value || null,
+    deadline: document.getElementById('m-deadline').value || null,
+    priority: document.getElementById('m-priority').value,
+    requester_id: document.getElementById('m-requester').value || null,
+    responsibles: selectedResps
+  };
+  const btn = document.getElementById('modal-save-btn');
+  btn.innerHTML = '<div class="spinner"></div> Salvando...';
+  btn.disabled = true;
+  try {
+    const task = id ? await api('PUT', `/api/tasks/${id}`, data) : await api('POST', '/api/tasks', data);
+    closeTaskModal();
+    toast(id ? 'Task atualizada' : 'Task criada', 'success');
+    loadTasks();
+    selectTask(task.id);
+  } catch(e) { toast(e.message, 'error'); }
+  finally { btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Salvar'; btn.disabled = false; }
+}
+
+// ── Email ─────────────────────────────────────────────────────────────────────
+async function suggestEmail(taskId) {
+  const btn = event.target.closest('button');
+  btn.innerHTML = '<div class="spinner spinner-dark"></div> Gerando...';
+  btn.disabled = true;
+  try {
+    const data = await api('POST', `/api/tasks/${taskId}/suggest-email`, {});
+    emailCurrentTask = taskId;
+    emailOriginalSuggestion = data.body;
+    document.getElementById('em-to').value = `${data.responsible.name} <${data.responsible.email}>`;
+    document.getElementById('em-subject').value = data.subject;
+    document.getElementById('em-body').value = data.body;
+    document.getElementById('email-modal').classList.add('open');
+  } catch(e) { toast(e.message, 'error'); }
+  finally { btn.innerHTML = '<i class="fa-solid fa-robot"></i> Gerar email'; btn.disabled = false; }
+}
+
+function closeEmailModal() { document.getElementById('email-modal').classList.remove('open'); }
+
+async function sendEmail() {
+  const toRaw = document.getElementById('em-to').value;
+  const match = toRaw.match(/^(.*?)\s*<(.+?)>$/);
+  const toName = match ? match[1].trim() : toRaw;
+  const toEmail = match ? match[2].trim() : toRaw;
+  const subject = document.getElementById('em-subject').value;
+  const body = document.getElementById('em-body').value;
+  const btn = document.getElementById('em-send-btn');
+  btn.innerHTML = '<div class="spinner"></div> Enviando...';
+  btn.disabled = true;
+  try {
+    await api('POST', `/api/tasks/${emailCurrentTask}/send-email`, {
+      to_email: toEmail, to_name: toName, subject, body,
+      original_suggestion: emailOriginalSuggestion
+    });
+    closeEmailModal();
+    toast('Email enviado!', 'success');
+    selectTask(emailCurrentTask);
+  } catch(e) { toast(e.message, 'error'); }
+  finally { btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Enviar'; btn.disabled = false; }
+}
+
+// ── Report ────────────────────────────────────────────────────────────────────
+async function openReport(taskId) {
+  reportCurrentTaskId = taskId || null;
+  const title = taskId ? 'Relatório da Task' : 'Relatório Geral';
+  document.getElementById('report-title').textContent = title;
+  document.getElementById('report-body').innerHTML = '<div style="display:flex;align-items:center;gap:10px;color:var(--text-muted)"><div class="spinner spinner-dark"></div> Gerando relatório com IA...</div>';
+  document.getElementById('report-pdf-btn').style.display = 'none';
+  document.getElementById('report-modal').classList.add('open');
+  try {
+    const url = `/api/report${taskId ? '?task_id='+taskId : ''}`;
+    const data = await api('GET', url);
+    document.getElementById('report-body').innerHTML = `<div class="report-content">${marked.parse(data.report)}</div>`;
+    document.getElementById('report-pdf-btn').style.display = 'flex';
+  } catch(e) {
+    document.getElementById('report-body').innerHTML = `<div style="color:var(--danger)">${e.message}</div>`;
+  }
+}
+
+function printReport() {
+  const url = `/api/report/print${reportCurrentTaskId ? '?task_id='+reportCurrentTaskId : ''}`;
+  window.open(url, '_blank');
+}
+
+// ── Reminders ─────────────────────────────────────────────────────────────────
+async function loadPendingCount() {
+  try {
+    const data = await api('GET', '/api/pending-reminders/count');
+    const badge = document.getElementById('remind-badge');
+    if (data.count > 0) { badge.textContent = data.count; badge.style.display = 'flex'; }
+    else { badge.style.display = 'none'; }
+  } catch(e) {}
+}
+
+async function loadReminders() {
+  const reminders = await api('GET', '/api/pending-reminders');
+  const view = document.getElementById('reminders-view');
+  if (!reminders.length) {
+    view.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:40px;font-size:14px"><i class="fa-solid fa-bell-slash" style="font-size:32px;display:block;margin-bottom:12px;opacity:.3"></i>Nenhum lembrete pendente</div>';
+    return;
+  }
+  view.innerHTML = `<div style="margin-bottom:16px;display:flex;align-items:center;justify-content:space-between">
+    <h3 style="font-size:15px;font-weight:700">Lembretes Pendentes (${reminders.length})</h3>
+    <button class="btn btn-sm btn-secondary" onclick="testReminders()"><i class="fa-solid fa-rotate"></i> Verificar agora</button>
+  </div>` + reminders.map(r => `
+    <div class="reminder-card">
+      <div class="reminder-task-title">${escHtml(r.task_title)}</div>
+      <div class="reminder-meta">
+        ${r.area_name ? `<span>📁 ${escHtml(r.area_name)}</span>` : ''}
+        ${r.deadline ? `<span>📅 ${formatDate(r.deadline)}</span>` : ''}
+        ${r.responsible_name ? `<span>👤 ${escHtml(r.responsible_name)}</span>` : ''}
+      </div>
+      ${r.suggested_body ? `<div class="reminder-body-preview">${escHtml(r.suggested_subject||'')}\n\n${escHtml(r.suggested_body)}</div>` : ''}
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${r.suggested_body ? `<button class="btn btn-sm btn-primary" onclick="sendReminderEmail(${r.id},${r.task_id})"><i class="fa-solid fa-paper-plane"></i> Revisar e enviar</button>` : ''}
+        <button class="btn btn-sm btn-secondary" onclick="dismissReminder(${r.id})"><i class="fa-solid fa-check"></i> Dispensar</button>
+        <button class="btn btn-sm btn-secondary" onclick="selectTask(${r.task_id});showView('task-detail')">Ver task</button>
+      </div>
+    </div>`).join('');
+}
+
+async function sendReminderEmail(reminderId, taskId) {
+  const reminder = await api('GET', '/api/pending-reminders').then(list => list.find(r => r.id === reminderId));
+  if (!reminder) return;
+  emailCurrentTask = taskId;
+  emailOriginalSuggestion = reminder.suggested_body;
+  document.getElementById('em-to').value = `${reminder.responsible_name} <${reminder.responsible_email}>`;
+  document.getElementById('em-subject').value = reminder.suggested_subject || '';
+  document.getElementById('em-body').value = reminder.suggested_body || '';
+  document.getElementById('email-modal').classList.add('open');
+  await api('PUT', `/api/pending-reminders/${reminderId}`, { status: 'sent' });
+  loadReminders();
+  loadPendingCount();
+}
+
+async function dismissReminder(id) {
+  await api('DELETE', `/api/pending-reminders/${id}`);
+  loadReminders();
+  loadPendingCount();
+}
+
+async function testReminders() {
+  await api('POST', '/api/trigger-reminders');
+  toast('Verificação de lembretes iniciada', 'success');
+  setTimeout(() => { loadPendingCount(); if (currentView === 'reminders') loadReminders(); }, 5000);
+}
+
+// ── Settings ──────────────────────────────────────────────────────────────────
+async function loadSettings() {
+  try {
+    const s = await api('GET', '/api/settings');
+    document.getElementById('s-user-name').value = s.user_name||'';
+    document.getElementById('s-user-email').value = s.user_email||'';
+    document.getElementById('s-gmail-user').value = s.gmail_user||'';
+    document.getElementById('s-reminder-time').value = s.reminder_time||'08:00';
+    document.getElementById('s-reminder-days').value = s.reminder_days_before||3;
+    if (s.gmail_password_masked) document.getElementById('s-gmail-pass').placeholder = s.gmail_password_masked;
+    if (s.openai_key_masked) document.getElementById('s-openai-key').placeholder = s.openai_key_masked;
+  } catch(e) {}
+}
+
+async function saveSettings() {
+  const data = {
+    user_name: document.getElementById('s-user-name').value,
+    user_email: document.getElementById('s-user-email').value,
+    gmail_user: document.getElementById('s-gmail-user').value,
+    reminder_time: document.getElementById('s-reminder-time').value,
+    reminder_days_before: document.getElementById('s-reminder-days').value,
+  };
+  const pass = document.getElementById('s-gmail-pass').value;
+  if (pass) data.gmail_password = pass;
+  const openai = document.getElementById('s-openai-key').value;
+  if (openai) data.openai_key = openai;
+  const antKey = document.getElementById('s-anthropic-key').value;
+  if (antKey) data.anthropic_key = antKey;
+  try {
+    await api('PUT', '/api/settings', data);
+    toast('Configurações salvas', 'success');
+    loadSettings();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ── Views ─────────────────────────────────────────────────────────────────────
+function showView(view) {
+  currentView = view;
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('task-detail').style.display = 'none';
+  document.getElementById('reminders-view').style.display = 'none';
+  document.getElementById('settings-view').style.display = 'none';
+  document.getElementById('main-header-actions').innerHTML = '';
+
+  if (view === 'task-detail') {
+    document.getElementById('task-detail').style.display = 'block';
+  } else if (view === 'reminders') {
+    document.getElementById('reminders-view').style.display = 'block';
+    document.getElementById('main-title').textContent = 'Lembretes';
+    loadReminders();
+  } else if (view === 'settings') {
+    document.getElementById('settings-view').style.display = 'block';
+    document.getElementById('main-title').textContent = 'Configurações';
+  } else {
+    document.getElementById('empty-state').style.display = 'flex';
+    document.getElementById('main-title').textContent = 'Tasks';
+  }
+}
+
+// ── Utils ─────────────────────────────────────────────────────────────────────
+function escHtml(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function formatDate(s) {
+  if (!s) return '';
+  try {
+    const d = new Date(s.includes('T') ? s : s + 'T12:00:00');
+    return d.toLocaleDateString('pt-BR');
+  } catch(e) { return s; }
+}
+
+function formatDateTime(s) {
+  if (!s) return '';
+  try {
+    const d = new Date(s.includes('T') ? s : s.replace(' ', 'T'));
+    return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+  } catch(e) { return s; }
+}
+
+// keyboard shortcut: n = new task
+document.addEventListener('keydown', e => {
+  if (e.key === 'n' && !e.ctrlKey && !e.metaKey && document.activeElement.tagName === 'BODY') {
+    openTaskModal();
+  }
+});
+</script>
+</body>
+</html>

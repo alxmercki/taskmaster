@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TaskMaster — Login</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+{% if google_client_id %}
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+{% endif %}
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .card {
+    background: white;
+    border-radius: 20px;
+    width: 100%;
+    max-width: 440px;
+    box-shadow: 0 24px 64px rgba(0,0,0,.35);
+    overflow: hidden;
+  }
+  .card-header {
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    padding: 32px 32px 28px;
+    text-align: center;
+  }
+  .logo {
+    width: 56px; height: 56px;
+    background: #2563eb;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    color: white;
+    margin-bottom: 14px;
+    box-shadow: 0 8px 24px rgba(37,99,235,.4);
+  }
+  .card-header h1 { color: white; font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+  .card-header p { color: rgba(255,255,255,.45); font-size: 13px; }
+  .card-body { padding: 28px 32px 32px; }
+
+  /* Google button container */
+  #g-btn-wrap {
+    display: flex;
+    justify-content: center;
+    margin: 4px 0 16px;
+  }
+
+  .error-msg {
+    background: #fee2e2; color: #dc2626;
+    border-radius: 8px; padding: 10px 14px;
+    font-size: 13px; margin-bottom: 14px;
+    display: none; align-items: center; gap: 8px;
+  }
+  .success-msg {
+    background: #dcfce7; color: #16a34a;
+    border-radius: 8px; padding: 10px 14px;
+    font-size: 13px; margin-bottom: 14px;
+    display: none; align-items: center; gap: 8px;
+  }
+
+  .local-badge {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; color: #64748b;
+    justify-content: center; margin-top: 18px;
+  }
+  .local-badge i { color: #22c55e; }
+
+  /* Setup form */
+  .setup-wrap { display: none; }
+  .setup-wrap.visible { display: block; }
+  .form-row { margin-bottom: 14px; }
+  .form-row label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 6px; }
+  .input-wrap { position: relative; }
+  .input-wrap i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 13px; }
+  .form-control {
+    width: 100%; padding: 10px 12px 10px 34px;
+    border: 1.5px solid #e2e8f0; border-radius: 10px;
+    font-size: 13px; outline: none; background: #f8fafc; color: #0f172a;
+    transition: border-color .15s;
+  }
+  .form-control:focus { border-color: #2563eb; background: white; }
+  .btn-primary {
+    width: 100%; padding: 12px;
+    background: #2563eb; color: white; border: none;
+    border-radius: 10px; font-size: 14px; font-weight: 700;
+    cursor: pointer; transition: background .15s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-link {
+    background: none; border: none; color: #2563eb;
+    font-size: 12px; cursor: pointer; text-decoration: underline; padding: 0;
+  }
+
+  .steps { margin-bottom: 16px; }
+  .step { display: flex; gap: 10px; margin-bottom: 10px; font-size: 13px; color: #475569; line-height: 1.5; }
+  .step-num {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: #2563eb; color: white;
+    font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-top: 1px;
+  }
+  .step a { color: #2563eb; font-weight: 600; }
+
+  .divider { height: 1px; background: #e2e8f0; margin: 20px 0; position: relative; }
+  .divider span {
+    position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
+    background: white; padding: 0 10px;
+    font-size: 11px; color: #94a3b8; font-weight: 600;
+  }
+
+  .spinner {
+    width: 15px; height: 15px;
+    border: 2px solid rgba(255,255,255,.3);
+    border-top-color: white; border-radius: 50%;
+    animation: spin .6s linear infinite; display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="card-header">
+    <div class="logo"><i class="fa-solid fa-list-check"></i></div>
+    <h1>TaskMaster</h1>
+    <p>Gerenciador inteligente de tasks com IA</p>
+  </div>
+  <div class="card-body">
+
+    <div class="error-msg" id="error-msg">
+      <i class="fa-solid fa-circle-xmark"></i><span id="error-text"></span>
+    </div>
+    <div class="success-msg" id="success-msg">
+      <i class="fa-solid fa-circle-check"></i><span id="success-text"></span>
+    </div>
+
+    {% if google_client_id %}
+    <!-- ── Login com Google ── -->
+    <div id="login-wrap">
+      <p style="text-align:center;font-size:13px;color:#64748b;margin-bottom:16px">
+        Entre com sua conta Google para acessar suas tasks
+      </p>
+      <div id="g-btn-wrap"></div>
+      <div class="divider"><span>ou</span></div>
+      <p style="text-align:center;font-size:12px;color:#94a3b8">
+        <button class="btn-link" onclick="showSetup()">Alterar configuração do Google Client ID</button>
+      </p>
+    </div>
+    {% else %}
+    <!-- ── Setup (sem client ID) ── -->
+    <div id="login-wrap" style="display:none">
+      <div id="g-btn-wrap"></div>
+    </div>
+    {% endif %}
+
+    <!-- ── Setup form ── -->
+    <div class="setup-wrap {% if not google_client_id %}visible{% endif %}" id="setup-wrap">
+      {% if not google_client_id %}
+      <p style="font-size:13px;font-weight:600;color:#0f172a;margin-bottom:14px">
+        Configuração inicial — conecte sua conta Google
+      </p>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div>Acesse <a href="https://console.cloud.google.com/apis/credentials" target="_blank">console.cloud.google.com/apis/credentials</a></div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div>Crie um projeto → <b>Criar credenciais → ID do cliente OAuth 2.0</b> → tipo <b>Aplicativo da web</b></div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div>Em <b>Origens JavaScript autorizadas</b> adicione: <code style="background:#f1f5f9;padding:1px 5px;border-radius:4px">http://localhost:5001</code></div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div>Copie o <b>ID do cliente</b> e cole abaixo (não precisa do Secret)</div>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="form-row">
+        <label>Google Client ID</label>
+        <div class="input-wrap">
+          <i class="fa-brands fa-google"></i>
+          <input class="form-control" id="client-id-input"
+                 placeholder="000000000000-xxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com"
+                 value="{{ google_client_id or '' }}">
+        </div>
+      </div>
+      <button class="btn-primary" onclick="saveClientId()">
+        <i class="fa-solid fa-floppy-disk"></i> Salvar e continuar
+      </button>
+      {% if google_client_id %}
+      <div style="text-align:center;margin-top:10px">
+        <button class="btn-link" onclick="hideSetup()">Cancelar</button>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="local-badge">
+      <i class="fa-solid fa-lock"></i>
+      Dados salvos exclusivamente no seu computador
+    </div>
+  </div>
+</div>
+
+<script>
+const HAS_CLIENT_ID = {{ 'true' if google_client_id else 'false' }};
+
+function showError(msg) {
+  document.getElementById('error-text').textContent = msg;
+  document.getElementById('error-msg').style.display = 'flex';
+  document.getElementById('success-msg').style.display = 'none';
+}
+function showSuccess(msg) {
+  document.getElementById('success-text').textContent = msg;
+  document.getElementById('success-msg').style.display = 'flex';
+  document.getElementById('error-msg').style.display = 'none';
+}
+function showSetup() {
+  document.getElementById('login-wrap').style.display = 'none';
+  document.getElementById('setup-wrap').classList.add('visible');
+}
+function hideSetup() {
+  document.getElementById('setup-wrap').classList.remove('visible');
+  document.getElementById('login-wrap').style.display = 'block';
+}
+
+async function saveClientId() {
+  const clientId = document.getElementById('client-id-input').value.trim();
+  if (!clientId) { showError('Cole o Client ID do Google.'); return; }
+  try {
+    const r = await fetch('/api/setup-google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_id: clientId })
+    });
+    const data = await r.json();
+    if (r.ok) {
+      showSuccess('Client ID salvo! Recarregando...');
+      setTimeout(() => location.reload(), 900);
+    } else {
+      showError(data.error || 'Erro ao salvar.');
+    }
+  } catch(e) { showError('Erro de conexão.'); }
+}
+
+// Callback chamado pelo Google Identity Services
+async function onGoogleLogin(response) {
+  try {
+    const r = await fetch('/api/google-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: response.credential })
+    });
+    const data = await r.json();
+    if (r.ok) {
+      showSuccess('Bem-vindo(a), ' + data.name + '! Entrando...');
+      setTimeout(() => { window.location.href = '/'; }, 600);
+    } else {
+      showError(data.error || 'Falha no login.');
+    }
+  } catch(e) { showError('Erro de conexão.'); }
+}
+
+// Inicializa o botão Google após o script GSI carregar
+window.onload = () => {
+  if (!HAS_CLIENT_ID) return;
+  const clientId = '{{ google_client_id }}';
+  if (typeof google === 'undefined') {
+    // GSI ainda não carregou — aguarda
+    const interval = setInterval(() => {
+      if (typeof google !== 'undefined') {
+        clearInterval(interval);
+        initGoogleBtn(clientId);
+      }
+    }, 100);
+  } else {
+    initGoogleBtn(clientId);
+  }
+};
+
+function initGoogleBtn(clientId) {
+  google.accounts.id.initialize({
+    client_id: clientId,
+    callback: onGoogleLogin,
+    auto_select: false,
+  });
+  google.accounts.id.renderButton(
+    document.getElementById('g-btn-wrap'),
+    {
+      theme: 'outline',
+      size: 'large',
+      width: 320,
+      text: 'signin_with',
+      logo_alignment: 'center',
+    }
+  );
+}
+</script>
+</body>
+</html>
