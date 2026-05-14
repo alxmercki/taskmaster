@@ -34,22 +34,27 @@ except ImportError:
 
 app = Flask(__name__)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-UPLOADS_DIR = os.path.join(BASE_DIR, 'static', 'uploads')
-AUTH_DB_PATH = os.path.join(BASE_DIR, 'auth.db')
-DATA_DIR = os.path.join(BASE_DIR, 'data')
+# On cloud (Render), DATA_DIR env var points to the persistent disk mount.
+# Locally it defaults to ./data next to app.py.
+DATA_DIR = os.environ.get('DATA_DIR', os.path.join(BASE_DIR, 'data'))
+AUTH_DB_PATH = os.path.join(DATA_DIR, 'auth.db')
+UPLOADS_DIR = os.path.join(DATA_DIR, 'uploads')
 
 os.makedirs(UPLOADS_DIR, exist_ok=True)
 os.makedirs(DATA_DIR, exist_ok=True)
 
-# ─── Secret key (persistido em disco) ────────────────────────────────────────
-
-_secret_key_path = os.path.join(BASE_DIR, '.secret_key')
-if os.path.exists(_secret_key_path):
-    app.secret_key = open(_secret_key_path).read().strip()
+# ─── Secret key ───────────────────────────────────────────────────────────────
+# Prefer SECRET_KEY env var (set on Render). Fall back to file-based key locally.
+if os.environ.get('SECRET_KEY'):
+    app.secret_key = os.environ['SECRET_KEY']
 else:
-    app.secret_key = secrets.token_hex(32)
-    with open(_secret_key_path, 'w') as f:
-        f.write(app.secret_key)
+    _secret_key_path = os.path.join(DATA_DIR, '.secret_key')
+    if os.path.exists(_secret_key_path):
+        app.secret_key = open(_secret_key_path).read().strip()
+    else:
+        app.secret_key = secrets.token_hex(32)
+        with open(_secret_key_path, 'w') as f:
+            f.write(app.secret_key)
 
 scheduler = BackgroundScheduler(timezone='America/Sao_Paulo')
 
