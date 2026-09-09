@@ -1,9 +1,5 @@
 #!/bin/bash
-# ─────────────────────────────────────────────────────────────
-#  TaskMaster — Script de inicialização
-#  Execute com: bash run.sh
-# ─────────────────────────────────────────────────────────────
-
+# TaskMaster — Script de inicialização
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,29 +7,27 @@ cd "$SCRIPT_DIR"
 
 echo ""
 echo "╔══════════════════════════════════════╗"
-echo "║          TaskMaster 🚀               ║"
+echo "║          TaskMaster                  ║"
 echo "╚══════════════════════════════════════╝"
 echo ""
 
-# Verifica Python
 if ! command -v python3 &>/dev/null; then
-  echo "❌ Python 3 não encontrado. Instale em: https://www.python.org"
+  echo "❌ Python 3 não encontrado."
   exit 1
 fi
 
 PYTHON=$(command -v python3)
 echo "✔ Python: $($PYTHON --version)"
 
-# Cria venv se não existir
-if [ ! -d ".venv" ]; then
+# Cria venv fora do Dropbox para evitar bug de symlink no macOS
+VENV_DIR="$HOME/Library/Application Support/TaskMaster/.venv"
+if [ ! -d "$VENV_DIR" ]; then
   echo "→ Criando ambiente virtual..."
-  $PYTHON -m venv .venv
+  $PYTHON -m venv "$VENV_DIR"
 fi
 
-# Ativa venv
-source .venv/bin/activate
+source "$VENV_DIR/bin/activate"
 
-# Instala dependências
 echo "→ Instalando dependências..."
 pip install -q -r requirements.txt
 
@@ -42,8 +36,6 @@ echo "✅ Pronto! Abrindo TaskMaster em http://localhost:5001"
 echo "   Pressione Ctrl+C para encerrar."
 echo ""
 
-# Tenta abrir o navegador em background
 sleep 1.5 && open "http://localhost:5001" 2>/dev/null &
 
-# Inicia o app
 python3 app.py

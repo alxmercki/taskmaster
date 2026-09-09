@@ -21,124 +21,37 @@ import re
 import threading
 import tempfile
 import secrets
-import hashlib
 import glob
-from functools import wraps
 import requests as http_requests
-try:
-    from google.oauth2 import id_token
-    from google.auth.transport import requests as google_requests
-    GOOGLE_AUTH_AVAILABLE = True
-except ImportError:
-    GOOGLE_AUTH_AVAILABLE = False
 
 app = Flask(__name__)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-# On cloud (Render), DATA_DIR env var points to the persistent disk mount.
-# Locally it defaults to ./data next to app.py.
 DATA_DIR = os.environ.get('DATA_DIR', os.path.join(BASE_DIR, 'data'))
-AUTH_DB_PATH = os.path.join(DATA_DIR, 'auth.db')
 UPLOADS_DIR = os.path.join(DATA_DIR, 'uploads')
+DB_PATH = os.path.join(DATA_DIR, 'taskmaster.db')
 
 os.makedirs(UPLOADS_DIR, exist_ok=True)
 os.makedirs(DATA_DIR, exist_ok=True)
 
-# ─── Secret key ───────────────────────────────────────────────────────────────
-# Prefer SECRET_KEY env var (set on Render). Fall back to file-based key locally.
-if os.environ.get('SECRET_KEY'):
-    app.secret_key = os.environ['SECRET_KEY']
-else:
-    _secret_key_path = os.path.join(DATA_DIR, '.secret_key')
-    if os.path.exists(_secret_key_path):
-        app.secret_key = open(_secret_key_path).read().strip()
-    else:
-        app.secret_key = secrets.token_hex(32)
-        with open(_secret_key_path, 'w') as f:
-            f.write(app.secret_key)
+app.secret_key = secrets.token_hex(32)
 
 scheduler = BackgroundScheduler(timezone='America/Sao_Paulo')
 
-# ─── Auth DB (usuários) ───────────────────────────────────────────────────────
+# ─── DB ───────────────────────────────────────────────────────────────────────
 
-def get_auth_db():
-    conn = sqlite3.connect(AUTH_DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
-
-def init_auth_db():
-    conn = get_auth_db()
-    conn.executescript('''
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            email TEXT NOT NULL UNIQUE,
-            name TEXT NOT NULL DEFAULT '',
-            picture TEXT DEFAULT '',
-            created_at TEXT DEFAULT (datetime('now', 'localtime')),
-            last_login TEXT DEFAULT (datetime('now', 'localtime'))
-        );
-        CREATE TABLE IF NOT EXISTS auth_settings (
-            key TEXT PRIMARY KEY,
-            value TEXT NOT NULL DEFAULT ''
-        );
-    ''')
-    conn.execute("INSERT OR IGNORE INTO auth_settings (key, value) VALUES ('google_client_id', '')")
-    conn.commit()
-    conn.close()
-
-def get_auth_setting(key):
-    # Allow env var override (useful for cloud deployments)
-    env_map = {'google_client_id': 'GOOGLE_CLIENT_ID'}
-    if key in env_map:
-        env_val = os.environ.get(env_map[key], '')
-        if env_val:
-            return env_val
-    conn = get_auth_db()
-    row = conn.execute('SELECT value FROM auth_settings WHERE key=?', (key,)).fetchone()
-    conn.close()
-    return row['value'] if row else ''
-
-def set_auth_setting(key, value):
-    conn = get_auth_db()
-    conn.execute('INSERT OR REPLACE INTO auth_settings (key, value) VALUES (?,?)', (key, value))
-    conn.commit()
-    conn.close()
-
-def get_or_create_user(email, name='', picture=''):
-    conn = get_auth_db()
-    row = conn.execute('SELECT * FROM users WHERE email = ?', (email,)).fetchone()
-    if row:
-        conn.execute("UPDATE users SET last_login=datetime('now','localtime'), name=COALESCE(NULLIF(?,''),name), picture=COALESCE(NULLIF(?,''),picture) WHERE email=?",
-                     (name, picture, email))
-        conn.commit()
-        user = dict(conn.execute('SELECT * FROM users WHERE email=?', (email,)).fetchone())
-    else:
-        cursor = conn.execute('INSERT INTO users (email, name, picture) VALUES (?,?,?)',
-                              (email, name or email.split('@')[0], picture))
-        conn.commit()
-        user = dict(conn.execute('SELECT * FROM users WHERE id=?', (cursor.lastrowid,)).fetchone())
-    conn.close()
-    return user
-
-# ─── Per-user DB ──────────────────────────────────────────────────────────────
-
-_initialized_dbs = set()
-
-def _user_db_path(email):
-    h = hashlib.sha256(email.lower().encode()).hexdigest()[:16]
-    return os.path.join(DATA_DIR, f'user_{h}.db')
+_db_initialized = False
 
 def get_db():
-    email = session.get('user_email', '__default__')
-    path = _user_db_path(email)
-    conn = sqlite3.connect(path)
+    global _db_initialized
+    conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    if path not in _initialized_dbs:
-        _init_user_db(conn)
-        _initialized_dbs.add(path)
+    if not _db_initialized:
+        _init_db(conn)
+        _db_initialized = True
     return conn
 
-def _init_user_db(conn):
+def _init_db(conn):
     conn.executescript('''
         CREATE TABLE IF NOT EXISTS settings (
             key TEXT PRIMARY KEY,
@@ -222,48 +135,12 @@ def _init_user_db(conn):
         ('gmail_user', ''), ('gmail_password', ''), ('anthropic_key', ''),
         ('openai_key', ''), ('user_name', ''), ('user_email', ''),
         ('reminder_time', '08:00'), ('reminder_days_before', '3'),
+        ('google_client_id', ''), ('google_client_secret', ''), ('google_calendar_token', ''),
     ]
     for key, val in defaults:
         conn.execute('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', (key, val))
     conn.commit()
 
-# ─── Auth helpers ─────────────────────────────────────────────────────────────
-
-def verify_google_token(credential):
-    """Verifica o JWT do Google Identity Services e retorna user_info ou lança exceção."""
-    client_id = get_auth_setting('google_client_id')
-    if not client_id:
-        raise ValueError("Google Client ID não configurado.")
-    if GOOGLE_AUTH_AVAILABLE:
-        info = id_token.verify_oauth2_token(credential, google_requests.Request(), client_id)
-    else:
-        # Fallback: decodifica o JWT manualmente via JWKS do Google
-        import base64 as b64, json as _json
-        parts = credential.split('.')
-        padding = 4 - len(parts[1]) % 4
-        payload = b64.urlsafe_b64decode(parts[1] + '=' * padding)
-        info = _json.loads(payload)
-        if info.get('aud') != client_id:
-            raise ValueError("Token inválido: audience não confere.")
-    if not info.get('email_verified', True):
-        raise ValueError("Email Google não verificado.")
-    return info
-
-def login_required(f):
-    @wraps(f)
-    def decorated(*args, **kwargs):
-        if 'user_email' not in session:
-            if request.path.startswith('/api/'):
-                return jsonify({'error': 'Não autenticado', 'redirect': '/login'}), 401
-            return redirect('/login')
-        return f(*args, **kwargs)
-    return decorated
-
-def current_user():
-    return {
-        'email': session.get('user_email', ''),
-        'name': session.get('user_name', ''),
-    }
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -395,39 +272,56 @@ def get_style_hints(conn):
 
 # ─── IA ───────────────────────────────────────────────────────────────────────
 
+def _anthropic_call(client, **kwargs):
+    """Chama client.messages.create com retry automático em rate limit (429)."""
+    import time as _t
+    delays = [10, 30, 60]
+    last_err = None
+    for attempt, delay in enumerate(delays + [None]):
+        try:
+            return client.messages.create(**kwargs)
+        except Exception as e:
+            err_str = str(e)
+            is_rate_limit = '429' in err_str or 'rate_limit' in err_str or 'overloaded' in err_str
+            if is_rate_limit and delay is not None:
+                print(f"[Anthropic] Rate limit — aguardando {delay}s (tentativa {attempt+1})")
+                _t.sleep(delay)
+                last_err = e
+                continue
+            raise
+    raise last_err
+
 def ai_suggest_email(task_data, responsible):
     api_key = get_setting('anthropic_key')
     if not api_key:
         raise ValueError("Chave Anthropic não configurada em Configurações.")
     client = anthropic.Anthropic(api_key=api_key)
-    user_name = get_setting('user_name') or session.get('user_name', 'Equipe')
+    user_name = get_setting('user_name') or 'Equipe'
     conn = get_db()
     style_hints = get_style_hints(conn)
     conn.close()
     task_context = build_task_context(task_data)
 
-    prompt = f"""Você é um assistente que redige emails profissionais em português brasileiro para cobrar status de tasks.
-
-Contexto da task:
+    user_msg = f"""Contexto da task:
 {task_context}
-
 Email para: {responsible['name']} ({responsible['email']})
 Remetente: {user_name}
 {style_hints}
+Responda APENAS com JSON: {{"subject": "...", "body": "..."}}"""
 
-Instruções:
-- Email profissional, cordial mas direto
-- Se atrasada, mencione com tato
-- Não repita emails anteriores
-- Finalize com assinatura do remetente ({user_name})
-- NÃO use placeholders — use os dados reais
-
-Responda APENAS com JSON:
-{{"subject": "...", "body": "..."}}"""
-
-    message = client.messages.create(
-        model="claude-opus-4-6", max_tokens=1500,
-        messages=[{"role": "user", "content": prompt}]
+    message = _anthropic_call(client,
+        model="claude-haiku-4-5", max_tokens=400,
+        system=[{
+            "type": "text",
+            "text": (
+                "Você é um assistente que redige emails profissionais em português brasileiro "
+                "para cobrar status de tasks. Instruções: email profissional, cordial mas direto; "
+                "se atrasada, mencione com tato; não repita emails anteriores; "
+                "finalize com assinatura do remetente; NÃO use placeholders — use os dados reais."
+            ),
+            "cache_control": {"type": "ephemeral"}
+        }],
+        messages=[{"role": "user", "content": user_msg}]
     )
     content = message.content[0].text.strip()
     m = re.search(r'\{[\s\S]*\}', content)
@@ -455,9 +349,7 @@ def ai_generate_report(tasks_data, task_id=None):
         for task in tasks_data:
             context += f"\n{'='*50}\n{build_task_context(task)}\n"
 
-    prompt = f"""Analise os dados e gere um relatório executivo em português brasileiro.
-
-{context}
+    user_msg = f"""{context}
 
 Seções obrigatórias:
 ## 1. Resumo Executivo
@@ -470,9 +362,19 @@ Seções obrigatórias:
 
 Use markdown. Seja específico e baseie-se nos dados."""
 
-    message = client.messages.create(
-        model="claude-opus-4-6", max_tokens=3000,
-        messages=[{"role": "user", "content": prompt}]
+    message = _anthropic_call(client,
+        model="claude-sonnet-4-6", max_tokens=2000,
+        output_config={"effort": "medium"},
+        system=[{
+            "type": "text",
+            "text": (
+                "Você é um analista de gestão de projetos especialista em relatórios executivos "
+                "em português brasileiro. Analise os dados fornecidos e gere relatórios estruturados, "
+                "específicos e baseados em fatos. Seja objetivo e direto."
+            ),
+            "cache_control": {"type": "ephemeral"}
+        }],
+        messages=[{"role": "user", "content": user_msg}]
     )
     return message.content[0].text
 
@@ -481,18 +383,24 @@ def ai_organize_briefing(raw_text, task_title):
     if not api_key:
         return raw_text
     client = anthropic.Anthropic(api_key=api_key)
-    prompt = f"""Organize a transcrição abaixo como um briefing estruturado em português brasileiro.
 
-Task: {task_title}
+    user_msg = f"""Task: {task_title}
 
 Transcrição:
-{raw_text}
+{raw_text}"""
 
-Use seções relevantes (Objetivo, Contexto, Requisitos, Prazo, etc.). Remova vícios de linguagem. Use markdown."""
-
-    message = client.messages.create(
-        model="claude-opus-4-6", max_tokens=2000,
-        messages=[{"role": "user", "content": prompt}]
+    message = _anthropic_call(client,
+        model="claude-haiku-4-5", max_tokens=800,
+        system=[{
+            "type": "text",
+            "text": (
+                "Você organiza transcrições de reuniões em briefings estruturados em português brasileiro. "
+                "Use seções relevantes (Objetivo, Contexto, Requisitos, Prazo, etc.). "
+                "Remova vícios de linguagem e fala coloquial. Use markdown limpo e objetivo."
+            ),
+            "cache_control": {"type": "ephemeral"}
+        }],
+        messages=[{"role": "user", "content": user_msg}]
     )
     return message.content[0].text
 
@@ -581,8 +489,15 @@ def _process_reminders_for_db(db_path):
                 client_ai = Anthropic(api_key=api_key)
                 user_name = settings.get('user_name', 'Equipe')
                 ctx = build_task_context(task_data)
-                prompt = f"Redija email profissional de cobrança em português.\n\n{ctx}\n\nPara: {primary['name']}\nRemetente: {user_name}\n\nResponda APENAS com JSON: {{\"subject\": \"...\", \"body\": \"...\"}}"
-                msg = client_ai.messages.create(model="claude-opus-4-6", max_tokens=1000, messages=[{"role": "user", "content": prompt}])
+                prompt = f"Para: {primary['name']}\nRemetente: {user_name}\n\n{ctx}\n\nResponda APENAS com JSON: {{\"subject\": \"...\", \"body\": \"...\"}}"
+                msg = _anthropic_call(client_ai,
+                    model="claude-haiku-4-5", max_tokens=400,
+                    system=[{
+                        "type": "text",
+                        "text": "Você redige emails profissionais de cobrança de tasks em português brasileiro. Seja cordial, direto e profissional. Responda somente com JSON.",
+                        "cache_control": {"type": "ephemeral"}
+                    }],
+                    messages=[{"role": "user", "content": prompt}])
                 content = msg.content[0].text.strip()
                 m = re.search(r'\{[\s\S]*\}', content)
                 suggestion = json.loads(m.group()) if m else {"subject": "", "body": content}
@@ -631,99 +546,20 @@ def reschedule_reminders(time_str):
     except Exception as e:
         print(f"Erro ao agendar lembretes: {e}")
 
-# ─── Rotas: Auth ──────────────────────────────────────────────────────────────
-
-@app.route('/login', methods=['GET'])
-def login_page():
-    if 'user_email' in session:
-        return redirect('/')
-    client_id = get_auth_setting('google_client_id')
-    return render_template('login.html', google_client_id=client_id)
-
-@app.route('/api/google-login', methods=['POST'])
-def google_login():
-    data = request.json or {}
-    credential = data.get('credential', '')
-    if not credential:
-        return jsonify({'error': 'Token ausente.'}), 400
-    try:
-        info = verify_google_token(credential)
-        email = info['email']
-        name = info.get('name', email.split('@')[0])
-        picture = info.get('picture', '')
-        user = get_or_create_user(email, name, picture)
-        session['user_email'] = email
-        session['user_name'] = user['name']
-        session['user_picture'] = picture
-        session.permanent = True
-        # Pre-popula gmail_user nas configurações do usuário
-        conn = get_db()
-        conn.execute('INSERT OR IGNORE INTO settings (key, value) VALUES (?,?)', ('gmail_user', email))
-        if not conn.execute("SELECT value FROM settings WHERE key='user_name'").fetchone()['value']:
-            conn.execute('INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)', ('user_name', name))
-        if not conn.execute("SELECT value FROM settings WHERE key='user_email'").fetchone()['value']:
-            conn.execute('INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)', ('user_email', email))
-        conn.commit()
-        conn.close()
-        return jsonify({'ok': True, 'name': name, 'email': email})
-    except Exception as e:
-        return jsonify({'error': f'Falha na autenticação: {str(e)}'}), 401
-
-@app.route('/api/setup-google', methods=['POST'])
-def setup_google():
-    data = request.json or {}
-    client_id = (data.get('client_id') or '').strip()
-    if not client_id:
-        return jsonify({'error': 'Informe o Client ID.'}), 400
-    set_auth_setting('google_client_id', client_id)
-    return jsonify({'ok': True})
-
-@app.route('/logout')
-def logout():
-    session.clear()
-    return redirect('/login')
-
-@app.route('/api/me')
-@login_required
-def api_me():
-    conn = get_auth_db()
-    user = conn.execute('SELECT * FROM users WHERE email=?', (session['user_email'],)).fetchone()
-    conn.close()
-    task_count = 0
-    open_count = 0
-    try:
-        conn = get_db()
-        task_count = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
-        open_count = conn.execute("SELECT COUNT(*) FROM tasks WHERE status='open'").fetchone()[0]
-        conn.close()
-    except Exception:
-        pass
-    return jsonify({
-        'email': session['user_email'],
-        'name': session['user_name'],
-        'picture': session.get('user_picture', ''),
-        'created_at': user['created_at'] if user else '',
-        'last_login': user['last_login'] if user else '',
-        'task_count': task_count,
-        'tasks_open': open_count,
-    })
 
 # ─── Rotas: Estático ─────────────────────────────────────────────────────────
 
 @app.route('/')
-@login_required
 def index():
     return render_template('index.html')
 
 @app.route('/static/uploads/<filename>')
-@login_required
 def uploaded_file(filename):
     return send_from_directory(UPLOADS_DIR, filename)
 
 # ─── Rotas: Tasks ────────────────────────────────────────────────────────────
 
 @app.route('/api/tasks', methods=['GET'])
-@login_required
 def get_tasks():
     status_filter = request.args.get('status', 'all')
     search = request.args.get('q', '').strip()
@@ -788,7 +624,6 @@ def get_tasks():
     return jsonify(result)
 
 @app.route('/api/tasks', methods=['POST'])
-@login_required
 def create_task():
     data = request.json
     conn = get_db()
@@ -807,7 +642,6 @@ def create_task():
     return jsonify(task), 201
 
 @app.route('/api/tasks/<int:task_id>', methods=['GET'])
-@login_required
 def get_task(task_id):
     task = get_task_full(task_id)
     if not task:
@@ -815,7 +649,6 @@ def get_task(task_id):
     return jsonify(task)
 
 @app.route('/api/tasks/<int:task_id>', methods=['PUT'])
-@login_required
 def update_task(task_id):
     data = request.json
     conn = get_db()
@@ -835,7 +668,6 @@ def update_task(task_id):
     return jsonify(task)
 
 @app.route('/api/tasks/<int:task_id>', methods=['DELETE'])
-@login_required
 def delete_task(task_id):
     conn = get_db()
     conn.execute('DELETE FROM tasks WHERE id = ?', (task_id,))
@@ -844,7 +676,6 @@ def delete_task(task_id):
     return jsonify({'success': True})
 
 @app.route('/api/tasks/<int:task_id>/status', methods=['PUT'])
-@login_required
 def update_task_status(task_id):
     data = request.json
     status = data.get('status', 'open')
@@ -857,7 +688,6 @@ def update_task_status(task_id):
 # ─── Rotas: Áreas ────────────────────────────────────────────────────────────
 
 @app.route('/api/areas', methods=['GET'])
-@login_required
 def get_areas():
     conn = get_db()
     areas = conn.execute('SELECT * FROM areas ORDER BY name').fetchall()
@@ -865,7 +695,6 @@ def get_areas():
     return jsonify([dict(a) for a in areas])
 
 @app.route('/api/areas', methods=['POST'])
-@login_required
 def create_area():
     data = request.json
     conn = get_db()
@@ -879,8 +708,20 @@ def create_area():
         conn.close()
         return jsonify({'error': 'Área já existe'}), 400
 
+@app.route('/api/areas/<int:area_id>', methods=['PUT'])
+def update_area(area_id):
+    data = request.json
+    conn = get_db()
+    try:
+        conn.execute('UPDATE areas SET name=? WHERE id=?', (data['name'].strip(), area_id))
+        conn.commit()
+        conn.close()
+        return jsonify({'success': True})
+    except sqlite3.IntegrityError:
+        conn.close()
+        return jsonify({'error': 'Área já existe'}), 400
+
 @app.route('/api/areas/<int:area_id>', methods=['DELETE'])
-@login_required
 def delete_area(area_id):
     conn = get_db()
     conn.execute('DELETE FROM areas WHERE id = ?', (area_id,))
@@ -891,7 +732,6 @@ def delete_area(area_id):
 # ─── Rotas: Responsáveis ─────────────────────────────────────────────────────
 
 @app.route('/api/responsibles', methods=['GET'])
-@login_required
 def get_responsibles():
     conn = get_db()
     rows = conn.execute('SELECT * FROM responsibles ORDER BY name').fetchall()
@@ -899,7 +739,6 @@ def get_responsibles():
     return jsonify([dict(r) for r in rows])
 
 @app.route('/api/responsibles', methods=['POST'])
-@login_required
 def create_responsible():
     data = request.json
     conn = get_db()
@@ -915,7 +754,6 @@ def create_responsible():
         return jsonify({'error': 'Email já cadastrado'}), 400
 
 @app.route('/api/responsibles/<int:rid>', methods=['PUT'])
-@login_required
 def update_responsible(rid):
     data = request.json
     conn = get_db()
@@ -930,7 +768,6 @@ def update_responsible(rid):
         return jsonify({'error': 'Email já cadastrado'}), 400
 
 @app.route('/api/responsibles/<int:rid>', methods=['DELETE'])
-@login_required
 def delete_responsible(rid):
     conn = get_db()
     conn.execute('DELETE FROM responsibles WHERE id = ?', (rid,))
@@ -941,7 +778,6 @@ def delete_responsible(rid):
 # ─── Rotas: Notas ────────────────────────────────────────────────────────────
 
 @app.route('/api/tasks/<int:task_id>/notes', methods=['POST'])
-@login_required
 def add_note(task_id):
     data = request.json
     note_type = data.get('type', 'text')
@@ -968,7 +804,6 @@ def add_note(task_id):
     return jsonify(dict(note)), 201
 
 @app.route('/api/notes/<int:note_id>', methods=['DELETE'])
-@login_required
 def delete_note(note_id):
     conn = get_db()
     note = conn.execute('SELECT * FROM notes WHERE id = ?', (note_id,)).fetchone()
@@ -987,7 +822,6 @@ def delete_note(note_id):
 # ─── Rotas: Briefing ─────────────────────────────────────────────────────────
 
 @app.route('/api/tasks/<int:task_id>/transcribe-briefing', methods=['POST'])
-@login_required
 def transcribe_briefing(task_id):
     task = get_task_full(task_id)
     if not task:
@@ -1017,7 +851,6 @@ def transcribe_briefing(task_id):
         return jsonify({'error': str(e)}), 500
 
 @app.route('/api/tasks/<int:task_id>/briefing', methods=['PUT'])
-@login_required
 def update_briefing(task_id):
     data = request.json
     conn = get_db()
@@ -1030,7 +863,6 @@ def update_briefing(task_id):
 # ─── Rotas: Email ─────────────────────────────────────────────────────────────
 
 @app.route('/api/tasks/<int:task_id>/suggest-email', methods=['POST'])
-@login_required
 def suggest_email(task_id):
     data = request.json or {}
     task_data = get_task_full(task_id)
@@ -1049,10 +881,12 @@ def suggest_email(task_id):
         suggestion = ai_suggest_email(task_data, responsible)
         return jsonify({**suggestion, 'responsible': responsible})
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        err = str(e)
+        if 'rate_limit' in err or '429' in err or 'overloaded' in err:
+            return jsonify({'error': 'Limite de requisições da API atingido. O sistema tentará novamente automaticamente — aguarde alguns segundos e tente de novo.'}), 429
+        return jsonify({'error': err}), 500
 
 @app.route('/api/tasks/<int:task_id>/send-email', methods=['POST'])
-@login_required
 def send_email_route(task_id):
     data = request.json
     try:
@@ -1063,7 +897,6 @@ def send_email_route(task_id):
         return jsonify({'error': str(e)}), 500
 
 @app.route('/api/tasks/<int:task_id>/email-history', methods=['GET'])
-@login_required
 def get_email_history(task_id):
     conn = get_db()
     emails = conn.execute('SELECT * FROM email_history WHERE task_id = ? ORDER BY sent_at DESC', (task_id,)).fetchall()
@@ -1073,7 +906,6 @@ def get_email_history(task_id):
 # ─── Rotas: Lembretes ────────────────────────────────────────────────────────
 
 @app.route('/api/pending-reminders', methods=['GET'])
-@login_required
 def get_pending_reminders():
     conn = get_db()
     reminders = conn.execute('''
@@ -1087,7 +919,6 @@ def get_pending_reminders():
     return jsonify([dict(r) for r in reminders])
 
 @app.route('/api/pending-reminders/count', methods=['GET'])
-@login_required
 def count_pending_reminders():
     conn = get_db()
     row = conn.execute("SELECT COUNT(*) as cnt FROM pending_reminders WHERE status = 'pending'").fetchone()
@@ -1095,7 +926,6 @@ def count_pending_reminders():
     return jsonify({'count': row['cnt'] if row else 0})
 
 @app.route('/api/pending-reminders/<int:reminder_id>', methods=['PUT'])
-@login_required
 def update_reminder(reminder_id):
     data = request.json
     conn = get_db()
@@ -1105,7 +935,6 @@ def update_reminder(reminder_id):
     return jsonify({'success': True})
 
 @app.route('/api/pending-reminders/<int:reminder_id>', methods=['DELETE'])
-@login_required
 def delete_reminder(reminder_id):
     conn = get_db()
     conn.execute('DELETE FROM pending_reminders WHERE id = ?', (reminder_id,))
@@ -1114,7 +943,6 @@ def delete_reminder(reminder_id):
     return jsonify({'success': True})
 
 @app.route('/api/trigger-reminders', methods=['POST'])
-@login_required
 def trigger_reminders():
     t = threading.Thread(target=check_and_create_reminders, daemon=True)
     t.start()
@@ -1123,7 +951,6 @@ def trigger_reminders():
 # ─── Rotas: Relatório ────────────────────────────────────────────────────────
 
 @app.route('/api/report', methods=['GET'])
-@login_required
 def generate_report():
     task_id = request.args.get('task_id')
     conn = get_db()
@@ -1137,10 +964,12 @@ def generate_report():
         report = ai_generate_report(all_tasks, int(task_id) if task_id else None)
         return jsonify({'report': report})
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        err = str(e)
+        if 'rate_limit' in err or '429' in err or 'overloaded' in err:
+            return jsonify({'error': 'Limite de requisições da API atingido. Aguarde 30 segundos e tente novamente.'}), 429
+        return jsonify({'error': err}), 500
 
 @app.route('/api/report/print', methods=['GET'])
-@login_required
 def print_report():
     task_id = request.args.get('task_id')
     conn = get_db()
@@ -1153,7 +982,7 @@ def print_report():
     try:
         report_md = ai_generate_report(all_tasks, int(task_id) if task_id else None)
         today = datetime.now().strftime('%d/%m/%Y %H:%M')
-        user_name = session.get('user_name', '')
+        user_name = get_setting('user_name')
         title = "Relatório TaskMaster"
         if task_id:
             task = next((t for t in all_tasks if t['id'] == int(task_id)), None)
@@ -1182,7 +1011,6 @@ def print_report():
 # ─── Rotas: Configurações ────────────────────────────────────────────────────
 
 @app.route('/api/settings', methods=['GET'])
-@login_required
 def get_settings():
     settings = get_all_settings()
     pwd = settings.get('gmail_password', '')
@@ -1196,7 +1024,6 @@ def get_settings():
     return jsonify(settings)
 
 @app.route('/api/settings', methods=['PUT'])
-@login_required
 def update_settings():
     data = request.json
     conn = get_db()
@@ -1215,7 +1042,6 @@ def update_settings():
     return jsonify({'success': True})
 
 @app.route('/api/status', methods=['GET'])
-@login_required
 def api_status():
     conn = get_db()
     task_count = conn.execute("SELECT COUNT(*) as c FROM tasks").fetchone()['c']
@@ -1225,13 +1051,514 @@ def api_status():
     return jsonify({'ok': True, 'tasks_total': task_count, 'tasks_open': open_count,
                     'pending_reminders': pending_rem, 'scheduler_running': scheduler.running})
 
+# ─── Calendar via macOS Calendar.app (AppleScript + background cache) ─────────
+
+import subprocess
+import time as _time
+
+# Cache: {date_str: (events, error, timestamp)}
+_calendar_cache = {}
+_calendar_lock = threading.Lock()
+_calendar_fetching = False
+
+CALENDAR_SCRIPT = '''\
+tell application "Calendar"
+    set n to current date
+    set d1 to n - ((hours of n) * 3600) - ((minutes of n) * 60) - (seconds of n)
+    set d2 to d1 + 86400
+    set out to ""
+    repeat with c in calendars
+        try
+            set ev to (every event of c whose start date >= d1 and start date < d2)
+            repeat with e in ev
+                set t to start date of e
+                set evH to text -2 thru -1 of ("0" & ((hours of t) as string))
+                set evM to text -2 thru -1 of ("0" & ((minutes of t) as string))
+                set tStr to evH & ":" & evM
+                if (allday event of e) then set tStr to "allday"
+                set loc to ""
+                try
+                    set loc to location of e
+                    if loc is missing value then set loc to ""
+                end try
+                set out to out & (summary of e) & "§" & tStr & "§" & loc & "¶"
+            end repeat
+        end try
+    end repeat
+    return out
+end tell'''
+
+def _fetch_calendar_bg():
+    """Run AppleScript in background, store result in cache. Never blocks callers."""
+    global _calendar_fetching
+    today = datetime.now().strftime('%Y-%m-%d')
+    try:
+        result = subprocess.run(
+            ['osascript', '-e', CALENDAR_SCRIPT],
+            capture_output=True, text=True, timeout=120
+        )
+        if result.returncode != 0:
+            err = result.stderr.strip() or 'AppleScript error'
+            with _calendar_lock:
+                _calendar_cache[today] = (None, err, _time.time())
+            return
+        events = []
+        for line in result.stdout.strip().split('¶'):
+            line = line.strip()
+            if not line:
+                continue
+            parts = line.split('§')
+            if len(parts) < 2:
+                continue
+            title, time_str = parts[0].strip(), parts[1].strip()
+            location = parts[2].strip() if len(parts) > 2 else ''
+            if location in ('missing value', ''):
+                location = ''
+            events.append({'title': title, 'time': time_str, 'location': location,
+                           'allday': time_str == 'allday'})
+        events.sort(key=lambda e: '00:00' if e['allday'] else e['time'])
+        with _calendar_lock:
+            _calendar_cache[today] = (events, None, _time.time())
+    except subprocess.TimeoutExpired:
+        with _calendar_lock:
+            _calendar_cache[today] = (None, 'timeout', _time.time())
+    except Exception as ex:
+        with _calendar_lock:
+            _calendar_cache[today] = (None, str(ex), _time.time())
+    finally:
+        _calendar_fetching = False
+
+def _read_macos_calendar():
+    """Returns (events, error). Uses cache; triggers background refresh if stale."""
+    global _calendar_fetching
+    today = datetime.now().strftime('%Y-%m-%d')
+    with _calendar_lock:
+        cached = _calendar_cache.get(today)
+
+    # Fresh cache (< 5 min) → return immediately
+    if cached and (_time.time() - cached[2]) < 300:
+        return cached[0], cached[1]
+
+    # Stale or missing → kick off background fetch (non-blocking)
+    with _calendar_lock:
+        if not _calendar_fetching:
+            _calendar_fetching = True
+            t = threading.Thread(target=_fetch_calendar_bg, daemon=True)
+            t.start()
+
+    # Return stale cache if available, else "loading"
+    if cached:
+        return cached[0], cached[1]
+    return None, 'loading'
+
+@app.route('/api/calendar/events')
+def get_calendar_events():
+    events, err = _read_macos_calendar()
+    if err == 'loading':
+        return jsonify({'connected': False, 'loading': True, 'events': [],
+                        'error': 'Carregando eventos da agenda...'})
+    if events is None:
+        return jsonify({'connected': False, 'events': [], 'error': err})
+    return jsonify({'connected': True, 'events': events})
+
+# ─── Google Calendar OAuth ────────────────────────────────────────────────────
+
+_GCAL_AUTH_URL  = 'https://accounts.google.com/o/oauth2/auth'
+_GCAL_TOKEN_URL = 'https://oauth2.googleapis.com/token'
+_GCAL_API_URL   = 'https://www.googleapis.com/calendar/v3'
+_GCAL_SCOPE     = 'https://www.googleapis.com/auth/calendar.readonly'
+_GCAL_REDIRECT  = 'http://localhost:5001/api/google-calendar/callback'
+
+def _gcal_get_tokens():
+    raw = get_setting('google_calendar_token')
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except Exception:
+        return None
+
+def _gcal_save_tokens(tokens):
+    conn = get_db()
+    conn.execute('INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)',
+                 ('google_calendar_token', json.dumps(tokens)))
+    conn.commit()
+    conn.close()
+
+def _gcal_refresh_token(tokens):
+    client_id     = get_setting('google_client_id')
+    client_secret = get_setting('google_client_secret')
+    refresh_token = tokens.get('refresh_token')
+    if not refresh_token or not client_id or not client_secret:
+        return None
+    resp = http_requests.post(_GCAL_TOKEN_URL, data={
+        'grant_type':    'refresh_token',
+        'refresh_token': refresh_token,
+        'client_id':     client_id,
+        'client_secret': client_secret,
+    }, timeout=10)
+    new_tokens = resp.json()
+    if 'access_token' not in new_tokens:
+        return None
+    if 'refresh_token' not in new_tokens:
+        new_tokens['refresh_token'] = refresh_token
+    _gcal_save_tokens(new_tokens)
+    return new_tokens
+
+def _gcal_authed_get(path, params=None):
+    """GET com refresh automático em 401."""
+    tokens = _gcal_get_tokens()
+    if not tokens:
+        return None, 'not_connected'
+    headers = {'Authorization': f'Bearer {tokens.get("access_token","")}'}
+    r = http_requests.get(_GCAL_API_URL + path, headers=headers, params=params, timeout=10)
+    if r.status_code == 401:
+        refreshed = _gcal_refresh_token(tokens)
+        if not refreshed:
+            return None, 'token_expired'
+        headers = {'Authorization': f'Bearer {refreshed["access_token"]}'}
+        r = http_requests.get(_GCAL_API_URL + path, headers=headers, params=params, timeout=10)
+    if r.status_code != 200:
+        return None, r.text
+    return r.json(), None
+
+@app.route('/api/google-calendar/auth')
+def gcal_auth():
+    client_id = get_setting('google_client_id')
+    if not client_id:
+        return jsonify({'error': 'Configure o Client ID do Google nas Configurações'}), 400
+    from urllib.parse import urlencode
+    params = {
+        'client_id':     client_id,
+        'redirect_uri':  _GCAL_REDIRECT,
+        'response_type': 'code',
+        'scope':         _GCAL_SCOPE,
+        'access_type':   'offline',
+        'prompt':        'consent',
+    }
+    return jsonify({'url': f'{_GCAL_AUTH_URL}?{urlencode(params)}'})
+
+@app.route('/api/google-calendar/callback')
+def gcal_callback():
+    code  = request.args.get('code')
+    error = request.args.get('error')
+    if error or not code:
+        return f'<script>window.close()</script><p>Erro: {error or "código ausente"}</p>', 400
+    client_id     = get_setting('google_client_id')
+    client_secret = get_setting('google_client_secret')
+    resp = http_requests.post(_GCAL_TOKEN_URL, data={
+        'code':          code,
+        'client_id':     client_id,
+        'client_secret': client_secret,
+        'redirect_uri':  _GCAL_REDIRECT,
+        'grant_type':    'authorization_code',
+    }, timeout=10)
+    tokens = resp.json()
+    if 'access_token' not in tokens:
+        return f'<script>window.close()</script><p>Erro ao obter tokens: {tokens}</p>', 400
+    _gcal_save_tokens(tokens)
+    return '''<!DOCTYPE html><html><body style="font-family:-apple-system;text-align:center;padding:60px;background:#f8fafc">
+    <h2 style="color:#16a34a;margin-bottom:12px">✅ Google Calendar conectado!</h2>
+    <p style="color:#64748b">Pode fechar esta janela e voltar ao TaskMaster.</p>
+    <script>setTimeout(()=>window.close(),2000)</script>
+    </body></html>'''
+
+@app.route('/api/google-calendar/status')
+def gcal_status():
+    tokens = _gcal_get_tokens()
+    if not tokens:
+        return jsonify({'connected': False})
+    headers = {'Authorization': f'Bearer {tokens.get("access_token","")}'}
+    try:
+        r = http_requests.get('https://www.googleapis.com/oauth2/v2/userinfo',
+                              headers=headers, timeout=8)
+        if r.status_code == 401:
+            refreshed = _gcal_refresh_token(tokens)
+            if not refreshed:
+                return jsonify({'connected': False})
+            headers = {'Authorization': f'Bearer {refreshed["access_token"]}'}
+            r = http_requests.get('https://www.googleapis.com/oauth2/v2/userinfo',
+                                  headers=headers, timeout=8)
+        if r.status_code == 200:
+            info = r.json()
+            return jsonify({'connected': True, 'email': info.get('email', '')})
+        return jsonify({'connected': False})
+    except Exception as e:
+        return jsonify({'connected': False, 'error': str(e)})
+
+@app.route('/api/google-calendar/disconnect', methods=['POST'])
+def gcal_disconnect():
+    conn = get_db()
+    conn.execute("INSERT OR REPLACE INTO settings (key,value) VALUES ('google_calendar_token','')")
+    conn.commit()
+    conn.close()
+    return jsonify({'success': True})
+
+def _gcal_fetch_today_events():
+    """Retorna lista de eventos do Google Calendar para hoje, ou []."""
+    try:
+        now = datetime.now()
+        time_min = now.strftime('%Y-%m-%dT00:00:00') + '+00:00'
+        time_max = now.strftime('%Y-%m-%dT23:59:59') + '+00:00'
+        data, err = _gcal_authed_get('/calendars/primary/events', params={
+            'timeMin': time_min, 'timeMax': time_max,
+            'singleEvents': 'true', 'orderBy': 'startTime',
+        })
+        if err or not data:
+            return []
+        events = []
+        for item in data.get('items', []):
+            start = item.get('start', {})
+            if 'dateTime' in start:
+                from datetime import timezone
+                dt_str = start['dateTime']
+                try:
+                    import re as _re
+                    dt_str_clean = _re.sub(r'([+-]\d{2}):(\d{2})$', r'+\1\2', dt_str)
+                    dt = datetime.strptime(dt_str_clean[:19], '%Y-%m-%dT%H:%M:%S')
+                except Exception:
+                    dt = datetime.fromisoformat(dt_str[:19])
+                time_str = dt.strftime('%H:%M')
+                allday = False
+            else:
+                time_str = 'allday'
+                allday = True
+            events.append({
+                'title':    item.get('summary', '(sem título)'),
+                'time':     time_str,
+                'location': item.get('location', ''),
+                'allday':   allday,
+                'source':   'google',
+            })
+        return events
+    except Exception:
+        return []
+
+# ─── Rotas: Daily ────────────────────────────────────────────────────────────
+
+@app.route('/api/daily')
+def get_daily():
+    today = datetime.now().strftime('%Y-%m-%d')
+    conn = get_db()
+    rows = conn.execute("""
+        SELECT t.*, a.name as area_name,
+               req.name as requester_name
+        FROM tasks t
+        LEFT JOIN areas a ON t.area_id = a.id
+        LEFT JOIN responsibles req ON t.requester_id = req.id
+        WHERE (t.deadline <= ? AND t.status = 'open')
+           OR (t.deadline = ? )
+           OR (substr(t.updated_at,1,10) = ? AND t.status = 'done')
+        ORDER BY CASE t.status WHEN 'open' THEN 0 ELSE 1 END, t.deadline ASC
+    """, (today, today, today)).fetchall()
+    conn.close()
+    tasks = []
+    for r in rows:
+        t = dict(r)
+        resp_conn = get_db()
+        resps = resp_conn.execute("""
+            SELECT r.name, r.email, tr.role FROM responsibles r
+            JOIN task_responsibles tr ON r.id = tr.responsible_id
+            WHERE tr.task_id = ? ORDER BY CASE tr.role WHEN 'primary' THEN 0 ELSE 1 END
+        """, (t['id'],)).fetchall()
+        resp_conn.close()
+        t['responsibles'] = [dict(r) for r in resps]
+        tasks.append(t)
+    cal_events, cal_err = _read_macos_calendar()
+    mac_events = cal_events or []
+
+    # Merge Google Calendar events (only if connected)
+    gcal_events = []
+    if _gcal_get_tokens():
+        gcal_events = _gcal_fetch_today_events()
+
+    # Merge, sort, deduplicate by title+time
+    seen = set()
+    merged = []
+    for ev in mac_events + gcal_events:
+        key = (ev.get('title',''), ev.get('time',''))
+        if key not in seen:
+            seen.add(key)
+            merged.append(ev)
+    merged.sort(key=lambda e: ('00:00' if e.get('allday') else e.get('time','99:99')))
+
+    events = merged
+    calendar_connected = bool(mac_events) or bool(gcal_events)
+
+    days_pt = ['segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado','domingo']
+    months_pt = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro']
+    now = datetime.now()
+    date_str = f"{days_pt[now.weekday()]}, {now.day} de {months_pt[now.month-1]} de {now.year}"
+
+    return jsonify({
+        'date': date_str,
+        'tasks': tasks,
+        'events': events,
+        'calendar_connected': calendar_connected,
+        'calendar_error': cal_err,
+    })
+
+# ─── Rotas: Export Drive ─────────────────────────────────────────────────────
+
+@app.route('/api/export/drive', methods=['POST'])
+def export_to_drive():
+    access_token = get_setting('google_drive_token')
+    if not access_token:
+        return jsonify({'error': 'Google Drive não conectado. Configure em Configurações.'}), 400
+    task_id = request.json.get('task_id') if request.json else None
+    conn = get_db()
+    task_ids = conn.execute('SELECT id FROM tasks').fetchall()
+    conn.close()
+    all_tasks = [get_task_full(t['id']) for t in task_ids]
+    all_tasks = [t for t in all_tasks if t]
+    try:
+        report_md = ai_generate_report(all_tasks, int(task_id) if task_id else None)
+        today = datetime.now().strftime('%d/%m/%Y')
+        filename = f"TaskMaster — Relatório {today}.md"
+        resp = http_requests.post(
+            'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
+            headers={'Authorization': f'Bearer {access_token}'},
+            files={
+                'metadata': (None, json.dumps({'name': filename, 'mimeType': 'application/vnd.google-apps.document'}), 'application/json'),
+                'file': (filename, report_md.encode('utf-8'), 'text/plain'),
+            }
+        )
+        data = resp.json()
+        if 'id' in data:
+            link = f"https://docs.google.com/document/d/{data['id']}"
+            return jsonify({'ok': True, 'link': link, 'name': filename})
+        return jsonify({'error': data.get('error', {}).get('message', 'Erro ao enviar para Drive')}), 500
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+# ─── Rotas: Export/Import JSON ───────────────────────────────────────────────
+
+@app.route('/api/export', methods=['GET'])
+def export_all_data():
+    conn = get_db()
+    settings = {r['key']: r['value'] for r in conn.execute('SELECT key, value FROM settings').fetchall()}
+    areas = [dict(a) for a in conn.execute('SELECT * FROM areas ORDER BY name').fetchall()]
+    responsibles = [dict(r) for r in conn.execute('SELECT * FROM responsibles ORDER BY name').fetchall()]
+    task_ids = [r['id'] for r in conn.execute('SELECT id FROM tasks ORDER BY created_at').fetchall()]
+    conn.close()
+    tasks = [get_task_full(tid) for tid in task_ids]
+    tasks = [t for t in tasks if t]
+    payload = {
+        'version': 1,
+        'exported_at': datetime.now().isoformat(),
+        'profile': settings,
+        'areas': areas,
+        'responsibles': responsibles,
+        'tasks': tasks,
+    }
+    date_str = datetime.now().strftime('%Y%m%d')
+    resp = Response(
+        json.dumps(payload, ensure_ascii=False, indent=2),
+        mimetype='application/json'
+    )
+    resp.headers['Content-Disposition'] = f'attachment; filename="taskmaster-backup-{date_str}.json"'
+    return resp
+
+@app.route('/api/import', methods=['POST'])
+def import_all_data():
+    data = request.json
+    if not data or data.get('version') != 1:
+        return jsonify({'error': 'Arquivo inválido ou versão incompatível'}), 400
+    conn = get_db()
+    try:
+        # Profile / settings
+        for key, value in data.get('profile', {}).items():
+            conn.execute('INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)', (key, str(value or '')))
+
+        # Areas — map old id → new id
+        area_id_map = {}
+        for area in data.get('areas', []):
+            old_id = area['id']
+            try:
+                cur = conn.execute('INSERT OR IGNORE INTO areas (name) VALUES (?)', (area['name'],))
+                if cur.lastrowid:
+                    area_id_map[old_id] = cur.lastrowid
+                else:
+                    row = conn.execute('SELECT id FROM areas WHERE name=?', (area['name'],)).fetchone()
+                    if row:
+                        area_id_map[old_id] = row['id']
+            except Exception:
+                pass
+
+        # Responsibles — map old id → new id
+        resp_id_map = {}
+        for resp in data.get('responsibles', []):
+            old_id = resp['id']
+            try:
+                cur = conn.execute('INSERT OR IGNORE INTO responsibles (name, email) VALUES (?,?)',
+                                   (resp['name'], resp['email']))
+                if cur.lastrowid:
+                    resp_id_map[old_id] = cur.lastrowid
+                else:
+                    row = conn.execute('SELECT id FROM responsibles WHERE email=?', (resp['email'],)).fetchone()
+                    if row:
+                        resp_id_map[old_id] = row['id']
+            except Exception:
+                pass
+
+        # Tasks
+        imported_tasks = 0
+        for task in data.get('tasks', []):
+            area_id = area_id_map.get(task.get('area_id'))
+            requester_id = resp_id_map.get(task.get('requester_id'))
+            cur = conn.execute('''
+                INSERT INTO tasks (title, description, area_id, deadline, status, priority,
+                                   requester_id, briefing, created_at, updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?)
+            ''', (
+                task['title'], task.get('description', ''),
+                area_id, task.get('deadline'),
+                task.get('status', 'open'), task.get('priority', 'medium'),
+                requester_id, task.get('briefing', ''),
+                task.get('created_at'), task.get('updated_at')
+            ))
+            new_task_id = cur.lastrowid
+            imported_tasks += 1
+
+            for r in task.get('responsibles', []):
+                new_resp_id = resp_id_map.get(r['id'])
+                if new_resp_id:
+                    conn.execute('INSERT OR IGNORE INTO task_responsibles (task_id, responsible_id, role) VALUES (?,?,?)',
+                                 (new_task_id, new_resp_id, r.get('role', 'secondary')))
+
+            for note in task.get('notes', []):
+                if note.get('note_type') in ('text', 'link'):
+                    conn.execute('INSERT INTO notes (task_id, content, note_type, created_at) VALUES (?,?,?,?)',
+                                 (new_task_id, note['content'], note['note_type'], note.get('created_at')))
+
+            for email in task.get('email_history', []):
+                conn.execute('INSERT INTO email_history (task_id, to_email, to_name, subject, body, sent_at) VALUES (?,?,?,?,?,?)',
+                             (new_task_id, email['to_email'], email['to_name'],
+                              email['subject'], email['body'], email.get('sent_at')))
+
+        conn.commit()
+        conn.close()
+        return jsonify({
+            'success': True,
+            'imported_tasks': imported_tasks,
+            'imported_areas': len(data.get('areas', [])),
+            'imported_responsibles': len(data.get('responsibles', [])),
+        })
+    except Exception as e:
+        conn.close()
+        return jsonify({'error': str(e)}), 500
+
 # ─── Main ─────────────────────────────────────────────────────────────────────
 
 if __name__ == '__main__':
     print("Iniciando TaskMaster...")
-    init_auth_db()
+    get_db().close()
 
-    # Init scheduler with default reminder time (updated per user on login)
+    # Pré-carrega calendário em background para ter cache pronto quando o usuário abrir
+    _calendar_fetching = True
+    threading.Thread(target=_fetch_calendar_bg, daemon=True).start()
+
+    # Init scheduler
     reschedule_reminders('08:00')
     scheduler.start()
 

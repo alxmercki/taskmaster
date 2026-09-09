@@ -31,6 +31,29 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--main-bg); color: var(--text-primary); height: 100vh; display: flex; overflow: hidden; font-size: 14px; }
 
+  /* ── Nav items ──────────────────────────── */
+  #sidebar-nav { padding: 6px 8px 2px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .nav-item { display: flex; align-items: center; gap: 9px; padding: 7px 10px; color: rgba(255,255,255,.5); cursor: pointer; border-radius: 7px; font-size: 12.5px; font-weight: 500; transition: all .15s; margin-bottom: 1px; }
+  .nav-item:hover { background: rgba(255,255,255,.07); color: rgba(255,255,255,.85); }
+  .nav-item.active { background: rgba(37,99,235,.25); color: #93c5fd; }
+  .nav-item i { width: 15px; text-align: center; flex-shrink: 0; font-size: 12px; }
+
+  /* ── Import dropzone ────────────────────── */
+  .import-zone { border: 2px dashed var(--border); border-radius: 10px; padding: 24px 20px; text-align: center; cursor: pointer; transition: all .2s; background: #fafbfc; }
+  .import-zone:hover, .import-zone.drag-over { border-color: var(--accent); background: #eff6ff; }
+  .import-zone i { font-size: 28px; color: var(--text-muted); margin-bottom: 8px; display: block; }
+  .import-zone p { font-size: 13px; color: var(--text-muted); }
+  .import-zone p b { color: var(--accent); }
+
+  /* ── Data export card ───────────────────── */
+  .data-action-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+
+  /* ── Smooth card transitions ────────────── */
+  .card { transition: box-shadow .15s; }
+  .card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.09); }
+  .task-item { transition: background .12s, border-color .12s; }
+  .btn { transition: all .15s; }
+
   /* ── Sidebar ────────────────────────────── */
   #sidebar { width: 280px; min-width: 280px; background: var(--sidebar-bg); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
   #sidebar-header { padding: 18px 14px 12px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid rgba(255,255,255,.07); }
@@ -189,11 +212,6 @@
   .report-content ul, .report-content ol { padding-left: 22px; margin-bottom: 10px; }
   .report-content li { margin-bottom: 4px; }
 
-  /* ── User footer ────────────────────── */
-  #user-footer { padding: 10px 12px; border-top: 1px solid rgba(255,255,255,.07); display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
-  .user-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; color: white; font-size: 13px; font-weight: 700; flex-shrink: 0; }
-  .user-info { flex: 1; overflow: hidden; }
-  .user-name { color: rgba(255,255,255,.88); font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .user-email { color: rgba(255,255,255,.4); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* ── Modal ───────────────────────────── */
@@ -242,6 +260,35 @@
 
   /* Reminders view */
   #reminders-view { display: none; }
+
+  /* Daily panel */
+  #daily-panel { display: none; }
+  .daily-header { margin-bottom: 20px; }
+  .daily-header h2 { font-size: 20px; font-weight: 700; color: var(--text-primary); }
+  .daily-section { background: white; border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); margin-bottom: 16px; padding: 16px 18px; }
+  .daily-section h3 { font-size: 13px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 12px; display: flex; align-items: center; gap: 7px; }
+  .daily-empty { font-size: 13px; color: var(--text-muted); padding: 8px 0; }
+  .daily-event { display: flex; align-items: baseline; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .daily-event:last-child { border-bottom: none; }
+  .daily-time { font-size: 12px; font-weight: 700; color: var(--accent); min-width: 48px; flex-shrink: 0; }
+  .daily-title { font-size: 13px; font-weight: 500; flex: 1; }
+  .daily-loc { font-size: 12px; color: var(--text-muted); }
+  .daily-task { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .daily-task:last-child { border-bottom: none; }
+  .daily-task:hover { opacity: .8; }
+  .daily-task-info { flex: 1; }
+  .daily-task-title { font-size: 13px; font-weight: 500; }
+  .daily-task-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+  /* Manage list items */
+  .manage-item { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .manage-item:last-child { border-bottom: none; }
+  .manage-item-name { flex: 1; font-size: 13px; }
+  .manage-item-edit { display: none; flex: 1; gap: 6px; }
+  .manage-item-edit input { flex: 1; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; outline: none; }
+  .manage-item-edit input:focus { border-color: var(--accent); }
+  .btn-icon-sm { background: none; border: none; cursor: pointer; padding: 4px 6px; border-radius: 6px; font-size: 13px; color: var(--text-muted); transition: all .15s; }
+  .btn-icon-sm:hover { background: var(--main-bg); color: var(--text-primary); }
   .reminder-card { background: white; border-radius: var(--radius); border: 1px solid var(--border); padding: 14px 16px; margin-bottom: 10px; box-shadow: var(--shadow); }
   .reminder-task-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
   .reminder-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 10px; display: flex; gap: 12px; flex-wrap: wrap; }
@@ -255,13 +302,19 @@
   <div id="sidebar-header">
     <div class="logo"><i class="fa-solid fa-list-check"></i></div>
     <h1>TaskMaster</h1>
-    <button class="icon-btn" id="remind-btn" title="Lembretes pendentes" onclick="showView('reminders')">
+    <button class="icon-btn" id="remind-btn" title="Lembretes pendentes" onclick="navTo('reminders')">
       <i class="fa-solid fa-bell"></i>
       <span class="badge" id="remind-badge" style="display:none">0</span>
     </button>
-    <button class="icon-btn" title="Relatório" onclick="openReport()"><i class="fa-solid fa-chart-bar"></i></button>
-    <button class="icon-btn" title="Configurações" onclick="showView('settings')"><i class="fa-solid fa-gear"></i></button>
+    <button class="icon-btn" title="Gerenciar Áreas e Responsáveis" onclick="openManageModal()"><i class="fa-solid fa-sliders"></i></button>
   </div>
+
+  <nav id="sidebar-nav">
+    <div class="nav-item active" id="nav-tasks" onclick="navTo('tasks')"><i class="fa-solid fa-list-check"></i>Tasks</div>
+    <div class="nav-item" id="nav-daily-item" onclick="navTo('daily')"><i class="fa-solid fa-sun"></i>Daily</div>
+    <div class="nav-item" id="nav-report-item" onclick="openReport()"><i class="fa-solid fa-chart-bar"></i>Relatório</div>
+    <div class="nav-item" id="nav-settings-item" onclick="navTo('settings')"><i class="fa-solid fa-gear"></i>Configurações</div>
+  </nav>
 
   <div id="search-bar">
     <i class="fa-solid fa-magnifying-glass search-icon"></i>
@@ -300,14 +353,6 @@
     <i class="fa-solid fa-plus"></i> Nova Task
   </button>
 
-  <div id="user-footer">
-    <div class="user-avatar" id="user-avatar">?</div>
-    <div class="user-info">
-      <div class="user-name" id="user-name-label">Carregando...</div>
-      <div class="user-email" id="user-email-label"></div>
-    </div>
-    <button class="icon-btn" title="Sair" onclick="confirmLogout()"><i class="fa-solid fa-right-from-bracket"></i></button>
-  </div>
 </div>
 
 <!-- Main -->
@@ -329,6 +374,9 @@
 
     <!-- Reminders view -->
     <div id="reminders-view"></div>
+
+    <!-- Daily panel -->
+    <div id="daily-panel"></div>
 
     <!-- Settings view -->
     <div id="settings-view">
@@ -361,9 +409,68 @@
               <div class="form-row"><label>Dias antes do prazo</label><input class="form-control" id="s-reminder-days" type="number" min="1" max="30"></div>
             </div>
           </div>
+          <div class="settings-section">
+            <h3>Agenda — macOS Calendar</h3>
+            <div id="gcal-status-box" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:#f8fafc;border:1px solid var(--border);font-size:13px">
+              <i class="fa-solid fa-spinner fa-spin" id="gcal-status-icon" style="color:var(--text-muted)"></i>
+              <span id="gcal-status-text" style="color:var(--text-muted)">Verificando acesso ao Calendar.app...</span>
+            </div>
+            <p style="font-size:12px;color:var(--text-muted);margin-top:8px">Lê eventos diretamente do Calendar.app — sem configuração. Na primeira vez, o macOS pedirá permissão de acesso.</p>
+          </div>
+
+          <div class="settings-section" style="margin-bottom:0">
+            <h3>Agenda — Google Calendar</h3>
+            <div id="gcal-google-status-box" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:#f8fafc;border:1px solid var(--border);font-size:13px;margin-bottom:12px">
+              <i class="fa-solid fa-spinner fa-spin" style="color:var(--text-muted)"></i>
+              <span style="color:var(--text-muted)">Verificando...</span>
+            </div>
+            <div id="gcal-credentials-form">
+              <p style="font-size:12px;color:var(--text-muted);margin-bottom:10px">
+                Para conectar, crie credenciais OAuth 2.0 no <a href="https://console.cloud.google.com/apis/credentials" target="_blank" style="color:var(--accent)">Google Cloud Console</a> com URI de redirecionamento <code style="background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:11px">http://localhost:5001/api/google-calendar/callback</code>
+              </p>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+                <div class="form-row" style="margin:0"><label>Client ID</label><input class="form-control" id="s-gcal-client-id" placeholder="...apps.googleusercontent.com"></div>
+                <div class="form-row" style="margin:0"><label>Client Secret</label><input class="form-control" id="s-gcal-client-secret" type="password" placeholder="GOCSPX-..."></div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-secondary" id="gcal-connect-btn" onclick="connectGoogleCalendar()"><i class="fa-brands fa-google" style="color:#ea4335"></i> Sincronizar com Google Calendar</button>
+              <button class="btn btn-danger" id="gcal-disconnect-btn" style="display:none" onclick="disconnectGoogleCalendar()"><i class="fa-solid fa-link-slash"></i> Desconectar</button>
+            </div>
+          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn btn-primary" onclick="saveSettings()"><i class="fa-solid fa-floppy-disk"></i> Salvar</button>
             <button class="btn btn-secondary" onclick="testReminders()"><i class="fa-solid fa-bell"></i> Testar lembretes agora</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Export / Import -->
+      <div class="card" style="margin-top:14px">
+        <div class="card-header"><h3><i class="fa-solid fa-database" style="color:var(--text-muted);margin-right:6px"></i>Seus Dados</h3></div>
+        <div class="card-body">
+          <div class="settings-section">
+            <h3>Exportar</h3>
+            <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px">Baixa um arquivo JSON com seu perfil, todas as tasks, notas, briefings, histórico de emails, áreas e responsáveis.</p>
+            <div class="data-action-row">
+              <button class="btn btn-secondary" onclick="exportData()"><i class="fa-solid fa-download"></i> Exportar tudo (.json)</button>
+              <button class="btn btn-secondary" onclick="window.open('/api/report/print','_blank')"><i class="fa-solid fa-file-pdf"></i> Relatório PDF</button>
+            </div>
+          </div>
+          <div class="settings-section" style="margin-bottom:0">
+            <h3>Importar</h3>
+            <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px">Restaura dados a partir de um arquivo de backup. Tasks existentes não são apagadas — os dados são <b>adicionados</b> ao banco atual.</p>
+            <div class="import-zone" id="import-zone"
+              onclick="document.getElementById('import-file-input').click()"
+              ondragover="handleImportDragOver(event)"
+              ondragleave="document.getElementById('import-zone').classList.remove('drag-over')"
+              ondrop="handleImportDrop(event)">
+              <i class="fa-solid fa-file-import"></i>
+              <p><b>Clique para selecionar</b> ou arraste um arquivo .json aqui</p>
+              <p style="font-size:11px;margin-top:4px;opacity:.7">Gerado pelo TaskMaster (versão 1)</p>
+            </div>
+            <input type="file" id="import-file-input" accept=".json,application/json" style="display:none" onchange="handleImportFile(event)">
+            <div id="import-status" style="margin-top:10px;font-size:13px"></div>
           </div>
         </div>
       </div>
@@ -506,6 +613,35 @@
   </div>
 </div>
 
+<!-- Modal: Manage Areas & Responsibles -->
+<div class="modal-overlay" id="manage-modal">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-header">
+      <h3><i class="fa-solid fa-sliders" style="margin-right:6px;color:var(--text-muted)"></i>Gerenciar Áreas e Responsáveis</h3>
+      <button class="icon-btn" style="color:var(--text-secondary)" onclick="document.getElementById('manage-modal').classList.remove('open')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div style="margin-bottom:22px">
+        <div class="section-title" style="margin-bottom:10px"><i class="fa-solid fa-folder"></i> Áreas</div>
+        <div id="manage-areas-list"></div>
+        <div style="display:flex;gap:6px;margin-top:10px">
+          <input class="form-control" id="manage-new-area" placeholder="Nova área..." style="flex:1">
+          <button class="btn btn-primary btn-sm" onclick="manageAddArea()"><i class="fa-solid fa-plus"></i> Adicionar</button>
+        </div>
+      </div>
+      <div>
+        <div class="section-title" style="margin-bottom:10px"><i class="fa-solid fa-users"></i> Responsáveis / Solicitantes</div>
+        <div id="manage-resp-list"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:10px;align-items:end">
+          <input class="form-control" id="manage-new-resp-name" placeholder="Nome">
+          <input class="form-control" id="manage-new-resp-email" type="email" placeholder="email@empresa.com">
+          <button class="btn btn-primary btn-sm" onclick="manageAddResp()"><i class="fa-solid fa-plus"></i></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Toast container -->
 <div id="toast-container"></div>
 
@@ -525,7 +661,6 @@ let briefingEditMode = false;
 
 // ── Init ─────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', async () => {
-  await loadMe();
   await Promise.all([loadAreas(), loadResponsibles()]);
   loadTasks();
   loadPendingCount();
@@ -544,37 +679,36 @@ function toast(msg, type='info', duration=3000) {
 }
 
 // ── API helpers ───────────────────────────────────────────────────────────────
-async function api(method, path, body) {
+async function api(method, path, body, { retryOn429 = true } = {}) {
   const opts = { method, headers: { 'Content-Type': 'application/json' } };
   if (body !== undefined) opts.body = JSON.stringify(body);
   const r = await fetch(path, opts);
-  if (r.status === 401) { window.location.href = '/login'; return; }
   const json = await r.json();
+  if (r.status === 429 && retryOn429) {
+    // Rate limit — mostra toast com contagem regressiva e tenta de novo
+    const wait = 35;
+    let remaining = wait;
+    const toastId = 'rl-' + Date.now();
+    const el = document.createElement('div');
+    el.className = 'toast warning';
+    el.id = toastId;
+    el.innerHTML = `<i class="fa-solid fa-clock"></i> Limite da API atingido — tentando novamente em <b>${remaining}s</b>`;
+    document.getElementById('toast-container').appendChild(el);
+    await new Promise(res => {
+      const iv = setInterval(() => {
+        remaining--;
+        const t = document.getElementById(toastId);
+        if (t) t.innerHTML = `<i class="fa-solid fa-clock"></i> Limite da API atingido — tentando novamente em <b>${remaining}s</b>`;
+        if (remaining <= 0) { clearInterval(iv); res(); }
+      }, 1000);
+    });
+    document.getElementById(toastId)?.remove();
+    return api(method, path, body, { retryOn429: false }); // uma retentativa
+  }
   if (!r.ok) throw new Error(json.error || 'Erro desconhecido');
   return json;
 }
 
-async function loadMe() {
-  try {
-    const me = await api('GET', '/api/me');
-    if (!me) return;
-    const avatarEl = document.getElementById('user-avatar');
-    if (me.picture) {
-      avatarEl.innerHTML = `<img src="${me.picture}" style="width:30px;height:30px;border-radius:50%;object-fit:cover;" referrerpolicy="no-referrer">`;
-    } else {
-      const initials = (me.name || me.email).split(' ').map(w => w[0]).slice(0,2).join('').toUpperCase();
-      avatarEl.textContent = initials;
-    }
-    document.getElementById('user-name-label').textContent = me.name || me.email;
-    document.getElementById('user-email-label').textContent = me.email;
-  } catch(e) {}
-}
-
-function confirmLogout() {
-  if (confirm('Sair da conta? Seus dados continuam salvos localmente.')) {
-    window.location.href = '/logout';
-  }
-}
 
 // ── Debounce ──────────────────────────────────────────────────────────────────
 let searchDebounce;
@@ -1311,6 +1445,8 @@ async function loadSettings() {
     document.getElementById('s-reminder-days').value = s.reminder_days_before||3;
     if (s.gmail_password_masked) document.getElementById('s-gmail-pass').placeholder = s.gmail_password_masked;
     if (s.openai_key_masked) document.getElementById('s-openai-key').placeholder = s.openai_key_masked;
+    if (s.google_client_id) document.getElementById('s-gcal-client-id').value = s.google_client_id;
+    // client_secret not displayed for security
   } catch(e) {}
 }
 
@@ -1328,6 +1464,10 @@ async function saveSettings() {
   if (openai) data.openai_key = openai;
   const antKey = document.getElementById('s-anthropic-key').value;
   if (antKey) data.anthropic_key = antKey;
+  const gcalId = document.getElementById('s-gcal-client-id').value.trim();
+  if (gcalId) data.google_client_id = gcalId;
+  const gcalSecret = document.getElementById('s-gcal-client-secret').value.trim();
+  if (gcalSecret) data.google_client_secret = gcalSecret;
   try {
     await api('PUT', '/api/settings', data);
     toast('Configurações salvas', 'success');
@@ -1346,6 +1486,8 @@ function showView(view) {
 
   if (view === 'task-detail') {
     document.getElementById('task-detail').style.display = 'block';
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+    document.getElementById('nav-tasks')?.classList.add('active');
   } else if (view === 'reminders') {
     document.getElementById('reminders-view').style.display = 'block';
     document.getElementById('main-title').textContent = 'Lembretes';
@@ -1353,9 +1495,13 @@ function showView(view) {
   } else if (view === 'settings') {
     document.getElementById('settings-view').style.display = 'block';
     document.getElementById('main-title').textContent = 'Configurações';
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+    document.getElementById('nav-settings-item')?.classList.add('active');
   } else {
     document.getElementById('empty-state').style.display = 'flex';
     document.getElementById('main-title').textContent = 'Tasks';
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+    document.getElementById('nav-tasks')?.classList.add('active');
   }
 }
 
@@ -1387,6 +1533,422 @@ document.addEventListener('keydown', e => {
     openTaskModal();
   }
 });
+
+// ── Daily ──────────────────────────────────────────────────────────────────────
+async function showDaily() {
+  currentView = 'daily';
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('task-detail').style.display = 'none';
+  document.getElementById('reminders-view').style.display = 'none';
+  document.getElementById('settings-view').style.display = 'none';
+  document.getElementById('daily-panel').style.display = 'block';
+  document.getElementById('main-header-actions').innerHTML = '';
+  document.getElementById('main-title').textContent = 'Daily';
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  document.getElementById('nav-daily-item')?.classList.add('active');
+  await loadDailyData();
+}
+
+async function loadDailyData() {
+  const panel = document.getElementById('daily-panel');
+  panel.innerHTML = '<div style="padding:20px;color:var(--text-muted)"><div class="spinner spinner-dark" style="display:inline-block;margin-right:8px"></div>Carregando...</div>';
+  try {
+    const data = await api('GET', '/api/daily');
+    let html = `<div class="daily-header"><h2>${data.date}</h2></div>`;
+
+    html += '<div class="daily-section"><h3><i class="fa-regular fa-calendar"></i> Agenda de Hoje</h3>';
+    if (data.loading) {
+      html += `<div class="daily-empty" style="color:var(--text-muted)"><i class="fa-solid fa-spinner fa-spin"></i> Carregando eventos da agenda... <button class="btn btn-sm btn-secondary" style="margin-left:8px" onclick="loadDailyData()">Atualizar</button></div>`;
+      // auto-retry after 8s
+      setTimeout(() => { if (currentView === 'daily') loadDailyData(); }, 8000);
+    } else if (!data.calendar_connected) {
+      const errMsg = data.calendar_error || '';
+      const isPermission = errMsg.includes('1743') || errMsg.toLowerCase().includes('not authorized') || errMsg.toLowerCase().includes('permiss');
+      if (isPermission) {
+        html += `<div class="daily-empty" style="color:#f59e0b"><i class="fa-solid fa-lock"></i> Permissão negada — vá em <b>Configurações do Sistema → Privacidade → Calendários</b> e autorize o TaskMaster.</div>`;
+      } else {
+        html += `<div class="daily-empty" style="color:var(--text-muted)"><i class="fa-regular fa-calendar-xmark"></i> Calendar.app não respondeu. <button class="btn btn-sm btn-secondary" style="margin-left:6px" onclick="loadDailyData()">Tentar novamente</button></div>`;
+      }
+    } else if (!data.events.length) {
+      html += '<div class="daily-empty"><i class="fa-regular fa-sun"></i> Nenhum evento hoje</div>';
+    } else {
+      data.events.forEach(e => {
+        const timeLabel = e.allday || e.time === 'allday' ? 'Dia todo' : e.time;
+        html += `<div class="daily-event">
+          <span class="daily-time">${escHtml(timeLabel)}</span>
+          <span class="daily-title">${escHtml(e.title)}</span>
+          ${e.location ? `<span class="daily-loc"><i class="fa-solid fa-location-dot"></i> ${escHtml(e.location)}</span>` : ''}
+        </div>`;
+      });
+    }
+    html += '</div>';
+
+    html += '<div class="daily-section"><h3><i class="fa-solid fa-list-check"></i> Tasks do Dia</h3>';
+    if (!data.tasks.length) {
+      html += '<div class="daily-empty">Nenhuma task para hoje</div>';
+    } else {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      data.tasks.forEach(t => {
+        const isOverdue = t.status === 'open' && t.deadline && t.deadline < todayStr;
+        const statusIcon = t.status === 'done' ? 'fa-circle-check' : (isOverdue ? 'fa-circle-exclamation' : 'fa-circle');
+        const statusColor = t.status === 'done' ? '#22c55e' : (isOverdue ? '#ef4444' : '#f59e0b');
+        const primary = t.responsibles && t.responsibles.find(r => r.role === 'primary');
+        const deadlineFmt = t.deadline ? t.deadline.split('-').reverse().join('/') : '';
+        html += `<div class="daily-task" onclick="openTask(${t.id})">
+          <i class="fa-solid ${statusIcon}" style="color:${statusColor};flex-shrink:0;margin-top:2px"></i>
+          <div class="daily-task-info">
+            <div class="daily-task-title">${escHtml(t.title)}</div>
+            <div class="daily-task-meta">${t.area_name ? escHtml(t.area_name) : ''}${primary ? ' · ' + escHtml(primary.name) : ''}${deadlineFmt ? ' · ' + deadlineFmt : ''}</div>
+          </div>
+        </div>`;
+      });
+    }
+    html += '</div>';
+    panel.innerHTML = html;
+  } catch(e) {
+    panel.innerHTML = `<div style="padding:20px;color:var(--danger)">Erro: ${escHtml(e.message)}</div>`;
+  }
+}
+
+function openTask(id) {
+  currentTaskId = id;
+  showView('task-detail');
+  document.querySelectorAll('.task-item').forEach(el => el.classList.remove('active'));
+  api('GET', `/api/tasks/${id}`).then(renderTaskDetail).catch(() => {});
+}
+
+// ── Export to Drive ───────────────────────────────────────────────────────────
+async function exportToDrive() {
+  const btn = document.getElementById('nav-daily').closest('#sidebar-header').querySelector('[title="Exportar para Drive"]');
+  try {
+    toast('Gerando relatório e enviando para o Drive...', 'info', 5000);
+    const data = await api('POST', '/api/export/drive', {});
+    if (data.ok && data.link) {
+      toast(`<a href="${data.link}" target="_blank" rel="noopener" style="color:white;text-decoration:underline">Abrir no Google Docs</a>`, 'success', 8000);
+    }
+  } catch(e) {
+    toast(e.message, 'error');
+  }
+}
+
+// ── Manage Modal (Areas & Responsibles) ───────────────────────────────────────
+async function openManageModal() {
+  document.getElementById('manage-modal').classList.add('open');
+  await Promise.all([renderManageAreas(), renderManageResps()]);
+}
+
+async function renderManageAreas() {
+  const areas = await api('GET', '/api/areas');
+  allAreas = areas;
+  const list = document.getElementById('manage-areas-list');
+  if (!areas.length) {
+    list.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:4px 0">Nenhuma área cadastrada</div>';
+    return;
+  }
+  list.innerHTML = areas.map(a => `
+    <div class="manage-item" id="manage-area-${a.id}">
+      <span class="manage-item-name">${escHtml(a.name)}</span>
+      <div class="manage-item-edit" id="manage-area-edit-${a.id}">
+        <input value="${escHtml(a.name)}" id="manage-area-input-${a.id}" onkeydown="if(event.key==='Enter')saveAreaEdit(${a.id})">
+        <button class="btn btn-primary btn-sm" onclick="saveAreaEdit(${a.id})"><i class="fa-solid fa-check"></i></button>
+        <button class="btn btn-secondary btn-sm" onclick="cancelAreaEdit(${a.id})"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <button class="btn-icon-sm" title="Editar" onclick="startAreaEdit(${a.id})"><i class="fa-solid fa-pencil"></i></button>
+      <button class="btn-icon-sm" title="Excluir" style="color:var(--danger)" onclick="manageDeleteArea(${a.id})"><i class="fa-solid fa-trash"></i></button>
+    </div>`).join('');
+}
+
+function startAreaEdit(id) {
+  document.querySelector(`#manage-area-${id} .manage-item-name`).style.display = 'none';
+  document.getElementById(`manage-area-edit-${id}`).style.display = 'flex';
+  document.getElementById(`manage-area-input-${id}`).focus();
+}
+
+function cancelAreaEdit(id) {
+  document.querySelector(`#manage-area-${id} .manage-item-name`).style.display = '';
+  document.getElementById(`manage-area-edit-${id}`).style.display = 'none';
+}
+
+async function saveAreaEdit(id) {
+  const name = document.getElementById(`manage-area-input-${id}`).value.trim();
+  if (!name) return;
+  try {
+    await api('PUT', `/api/areas/${id}`, { name });
+    toast('Área renomeada', 'success');
+    await loadAreas();
+    await renderManageAreas();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function manageDeleteArea(id) {
+  if (!confirm('Excluir esta área?')) return;
+  try {
+    await api('DELETE', `/api/areas/${id}`);
+    toast('Área excluída', 'success');
+    await loadAreas();
+    await renderManageAreas();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function manageAddArea() {
+  const input = document.getElementById('manage-new-area');
+  const name = input.value.trim();
+  if (!name) return;
+  try {
+    await api('POST', '/api/areas', { name });
+    input.value = '';
+    toast('Área adicionada', 'success');
+    await loadAreas();
+    await renderManageAreas();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function renderManageResps() {
+  const resps = await api('GET', '/api/responsibles');
+  allResponsibles = resps;
+  const list = document.getElementById('manage-resp-list');
+  if (!resps.length) {
+    list.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:4px 0">Nenhum responsável cadastrado</div>';
+    return;
+  }
+  list.innerHTML = resps.map(r => `
+    <div class="manage-item" id="manage-resp-${r.id}">
+      <span class="manage-item-name">${escHtml(r.name)} <span style="color:var(--text-muted);font-size:12px">${escHtml(r.email)}</span></span>
+      <div class="manage-item-edit" id="manage-resp-edit-${r.id}" style="display:none">
+        <input value="${escHtml(r.name)}" id="manage-resp-name-${r.id}" placeholder="Nome" onkeydown="if(event.key==='Enter')saveRespEdit(${r.id})">
+        <input value="${escHtml(r.email)}" id="manage-resp-email-${r.id}" placeholder="Email" onkeydown="if(event.key==='Enter')saveRespEdit(${r.id})">
+        <button class="btn btn-primary btn-sm" onclick="saveRespEdit(${r.id})"><i class="fa-solid fa-check"></i></button>
+        <button class="btn btn-secondary btn-sm" onclick="cancelRespEdit(${r.id})"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <button class="btn-icon-sm" title="Editar" onclick="startRespEdit(${r.id})"><i class="fa-solid fa-pencil"></i></button>
+      <button class="btn-icon-sm" title="Excluir" style="color:var(--danger)" onclick="manageDeleteResp(${r.id})"><i class="fa-solid fa-trash"></i></button>
+    </div>`).join('');
+}
+
+function startRespEdit(id) {
+  document.querySelector(`#manage-resp-${id} .manage-item-name`).style.display = 'none';
+  document.getElementById(`manage-resp-edit-${id}`).style.display = 'flex';
+  document.getElementById(`manage-resp-name-${id}`).focus();
+}
+
+function cancelRespEdit(id) {
+  document.querySelector(`#manage-resp-${id} .manage-item-name`).style.display = '';
+  document.getElementById(`manage-resp-edit-${id}`).style.display = 'none';
+}
+
+async function saveRespEdit(id) {
+  const name = document.getElementById(`manage-resp-name-${id}`).value.trim();
+  const email = document.getElementById(`manage-resp-email-${id}`).value.trim();
+  if (!name || !email) return;
+  try {
+    await api('PUT', `/api/responsibles/${id}`, { name, email });
+    toast('Responsável atualizado', 'success');
+    await loadResponsibles();
+    await renderManageResps();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function manageDeleteResp(id) {
+  if (!confirm('Excluir este responsável?')) return;
+  try {
+    await api('DELETE', `/api/responsibles/${id}`);
+    toast('Responsável excluído', 'success');
+    await loadResponsibles();
+    await renderManageResps();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function manageAddResp() {
+  const name = document.getElementById('manage-new-resp-name').value.trim();
+  const email = document.getElementById('manage-new-resp-email').value.trim();
+  if (!name || !email) { toast('Preencha nome e email', 'error'); return; }
+  try {
+    await api('POST', '/api/responsibles', { name, email });
+    document.getElementById('manage-new-resp-name').value = '';
+    document.getElementById('manage-new-resp-email').value = '';
+    toast('Responsável adicionado', 'success');
+    await loadResponsibles();
+    await renderManageResps();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ── navTo — substitui showView + showDaily, atualiza nav ────────────────────
+function navTo(view) {
+  // limpa nav ativo
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  const navMap = { tasks: 'nav-tasks', daily: 'nav-daily-item', settings: 'nav-settings-item', reminders: null };
+  const activeNav = navMap[view];
+  if (activeNav) document.getElementById(activeNav)?.classList.add('active');
+
+  if (view === 'daily') { showDaily(); return; }
+  showView(view);
+}
+
+// ── Export / Import ──────────────────────────────────────────────────────────
+async function exportData() {
+  toast('Preparando exportação...', 'info', 2000);
+  const a = document.createElement('a');
+  a.href = '/api/export';
+  a.download = '';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function handleImportDragOver(e) {
+  e.preventDefault();
+  document.getElementById('import-zone').classList.add('drag-over');
+}
+
+function handleImportDrop(e) {
+  e.preventDefault();
+  document.getElementById('import-zone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) processImportFile(file);
+}
+
+function handleImportFile(e) {
+  const file = e.target.files[0];
+  if (file) processImportFile(file);
+  e.target.value = '';
+}
+
+async function processImportFile(file) {
+  if (!file.name.endsWith('.json') && file.type !== 'application/json') {
+    toast('Selecione um arquivo .json válido', 'error');
+    return;
+  }
+  const status = document.getElementById('import-status');
+  status.innerHTML = '<div class="spinner spinner-dark" style="display:inline-block;margin-right:8px"></div>Importando dados...';
+
+  try {
+    const text = await file.text();
+    const payload = JSON.parse(text);
+    if (!payload.version) throw new Error('Arquivo inválido — não é um backup do TaskMaster');
+    const result = await api('POST', '/api/import', payload);
+    status.innerHTML = `<span style="color:var(--success)"><i class="fa-solid fa-circle-check"></i> Importado com sucesso — ${result.imported_tasks} tasks, ${result.imported_areas} áreas, ${result.imported_responsibles} responsáveis</span>`;
+    toast('Importação concluída!', 'success', 5000);
+    // Recarrega dados em memória
+    await Promise.all([loadAreas(), loadResponsibles()]);
+    loadTasks();
+    loadPendingCount();
+  } catch(e) {
+    status.innerHTML = `<span style="color:var(--danger)"><i class="fa-solid fa-circle-xmark"></i> Erro: ${escHtml(e.message)}</span>`;
+    toast('Falha na importação: ' + e.message, 'error');
+  }
+}
+
+// ── Patch showView to hide daily panel ───────────────────────────────────────
+const _origShowView = showView;
+showView = function(view) {
+  document.getElementById('daily-panel').style.display = 'none';
+  _origShowView(view);
+};
+
+// ── Google Calendar ──────────────────────────────────────────────────────────
+async function checkGoogleCalendarStatus() {
+  const box        = document.getElementById('gcal-google-status-box');
+  const connectBtn = document.getElementById('gcal-connect-btn');
+  const disconnBtn = document.getElementById('gcal-disconnect-btn');
+  if (!box) return;
+  try {
+    const data = await fetch('/api/google-calendar/status').then(r => r.json());
+    if (data.connected) {
+      box.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:13px;margin-bottom:12px';
+      box.innerHTML = `<i class="fa-solid fa-circle-check" style="color:#22c55e"></i><span style="color:#16a34a">Conectado como <b>${data.email}</b></span>`;
+      if (connectBtn) connectBtn.style.display = 'none';
+      if (disconnBtn) disconnBtn.style.display = 'inline-flex';
+    } else {
+      box.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:#f8fafc;border:1px solid var(--border);font-size:13px;margin-bottom:12px';
+      box.innerHTML = `<i class="fa-solid fa-circle-xmark" style="color:#94a3b8"></i><span style="color:var(--text-muted)">Não conectado</span>`;
+      if (connectBtn) connectBtn.style.display = 'inline-flex';
+      if (disconnBtn) disconnBtn.style.display = 'none';
+    }
+  } catch(e) {}
+}
+
+async function connectGoogleCalendar() {
+  // Salva credenciais primeiro
+  const clientId     = document.getElementById('s-gcal-client-id').value.trim();
+  const clientSecret = document.getElementById('s-gcal-client-secret').value.trim();
+  if (!clientId || !clientSecret) {
+    toast('Preencha o Client ID e o Client Secret antes de conectar', 'error', 4000);
+    return;
+  }
+  try {
+    await api('PUT', '/api/settings', { google_client_id: clientId, google_client_secret: clientSecret });
+    const data = await api('GET', '/api/google-calendar/auth');
+    const popup = window.open(data.url, 'gcal-auth', 'width=520,height=640,left=200,top=100');
+    toast('Complete a autorização na janela que abriu...', 'info', 8000);
+
+    // Polling até conectar ou popup fechar
+    let attempts = 0;
+    const poll = setInterval(async () => {
+      attempts++;
+      try {
+        const status = await fetch('/api/google-calendar/status').then(r => r.json());
+        if (status.connected) {
+          clearInterval(poll);
+          if (popup && !popup.closed) popup.close();
+          toast('Google Calendar conectado! ✅', 'success');
+          checkGoogleCalendarStatus();
+        }
+      } catch(e) {}
+      if (attempts > 60 || (popup && popup.closed && attempts > 3)) clearInterval(poll);
+    }, 1500);
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function disconnectGoogleCalendar() {
+  if (!confirm('Desconectar o Google Calendar?')) return;
+  await api('POST', '/api/google-calendar/disconnect');
+  toast('Google Calendar desconectado', 'success');
+  checkGoogleCalendarStatus();
+}
+
+// ── Calendar status check (shown in Settings) ────────────────────────────────
+async function checkCalendarStatus() {
+  const icon = document.getElementById('gcal-status-icon');
+  const text = document.getElementById('gcal-status-text');
+  const box  = document.getElementById('gcal-status-box');
+  if (!icon || !text) return;
+  try {
+    const data = await api('GET', '/api/calendar/events');
+    if (data.connected) {
+      icon.className = 'fa-solid fa-circle-check';
+      icon.style.color = '#22c55e';
+      text.style.color = '#16a34a';
+      text.textContent = `Conectado — ${data.events.length} evento(s) hoje`;
+      box.style.background = '#f0fdf4';
+      box.style.borderColor = '#bbf7d0';
+    } else {
+      icon.className = 'fa-solid fa-circle-xmark';
+      icon.style.color = '#ef4444';
+      text.style.color = '#dc2626';
+      const err = data.error || '';
+      text.textContent = err.includes('1743') || err.includes('not authorized')
+        ? 'Acesso negado — abra Preferências do Sistema → Privacidade → Calendários e autorize o TaskMaster.'
+        : 'Calendar.app não acessível. Abra o app Calendário no Mac.';
+      box.style.background = '#fef2f2';
+      box.style.borderColor = '#fecaca';
+    }
+  } catch(e) {
+    icon.className = 'fa-solid fa-circle-question';
+    icon.style.color = '#94a3b8';
+    text.style.color = '#64748b';
+    text.textContent = 'Não foi possível verificar o Calendar.app.';
+  }
+}
+
+// Verifica status de ambas as agendas quando abre configurações
+const _origShowView2 = showView;
+showView = function(view) {
+  _origShowView2(view);
+  if (view === 'settings') {
+    checkCalendarStatus();
+    checkGoogleCalendarStatus();
+  }
+};
 </script>
 </body>
 </html>
